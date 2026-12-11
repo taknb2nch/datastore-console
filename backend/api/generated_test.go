@@ -29,7 +29,7 @@ func TestGeneratedJSONValues(t *testing.T) {
 	assertJSONRoundTrip(t, &Change{}, `{"name":"enabled","value":false}`)
 	assertJSONRoundTrip(t, &KeyPathElement{}, `{"kind":"Child","id":"9007199254740993"}`)
 	assertJSONRoundTrip(t, &KeyPathElement{}, `{"kind":"Parent","name":"ancestor"}`)
-	assertJSONRoundTrip(t, &Property{}, `{"editable":false,"indexed":false,"name":"array","type":"Array","value":[{"value":"9007199254740993"},true,null]}`)
+	assertJSONRoundTrip(t, &Property{}, `{"editable":false,"indexed":false,"name":"array","type":"Array","value":[{"type":"Integer","value":"9007199254740993"},{"type":"Boolean","value":true},{"type":"Null","value":null}]}`)
 	assertJSONRoundTrip(t, &Property{}, `{"editable":false,"indexed":false,"name":"empty","type":"Null","value":null}`)
 }
 
