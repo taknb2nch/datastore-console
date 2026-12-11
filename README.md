@@ -1,0 +1,89 @@
+# Datastore Console
+
+A web console for browsing, editing, and deleting data in a local Firestore emulator running in Datastore mode. The console has no authentication. Use it in a trusted local development environment and keep its HTTP port off public networks.
+
+## Run with Docker Compose
+
+With Docker and the Compose plugin installed, run:
+
+```sh
+docker compose up --build
+```
+
+Open <http://127.0.0.1:8080>. Compose starts a fresh emulator in Datastore mode and connects the console to it at `firestore:8081`. The sample publishes only the console port on loopback and mounts no existing datastore. Emulator data is in memory and is lost when the emulator stops. If the console starts before the emulator is ready, use Refresh once the emulator has started. Stop and remove the sample containers with `docker compose down`.
+
+To use only the console image with an existing emulator, build it with `make docker` or `docker build -t datastore-console:local .`. Set the endpoint and project ID to match that emulator. For example, if the emulator is reachable from the container at `host.docker.internal:8081`:
+
+```sh
+docker run --rm --add-host=host.docker.internal:host-gateway \
+  -p 127.0.0.1:8080:8080 \
+  -e DATASTORE_EMULATOR_HOST=host.docker.internal:8081 \
+  -e DATASTORE_PROJECT_ID=your-local-project \
+  datastore-console:local
+```
+
+The emulator must listen on an address reachable from the Docker network. For an emulator on a shared Docker network, use its service name and join that network with `--network`. Mounting existing data is unnecessary. The console image builds the UI internally and runs as a non-root user with only the application binary.
+
+## Run the binary directly
+
+To build from source, install Go 1.27 or later and Node.js 22.18.0 or later. Use Node.js 22.18+ on the 22.x line, or a Vite-supported newer release such as Node.js 24.
+
+```sh
+npm --prefix frontend ci
+make build
+```
+
+The build writes `bin/datastore-console` with the UI embedded. Copy that binary to run it on a compatible operating system and CPU architecture. The runtime requires neither Go nor Node.js. For example, start a fresh local Firestore emulator in one terminal:
+
+```sh
+gcloud --project=datastore-console-local emulators firestore start \
+  --database-mode=datastore-mode --host-port=127.0.0.1:8081
+```
+
+Then start the console in another:
+
+```sh
+DATASTORE_EMULATOR_HOST=127.0.0.1:8081 \
+DATASTORE_PROJECT_ID=datastore-console-local \
+./bin/datastore-console
+```
+
+Open <http://127.0.0.1:8080>.
+
+| Environment variable | Description |
+| --- | --- |
+| `DATASTORE_EMULATOR_HOST` | Required emulator endpoint as `host:port`, without a URL scheme. |
+| `DATASTORE_PROJECT_ID` | Required explicit project ID. Use the same ID as the emulator and the clients that write its data. |
+| `HTTP_ADDR` | HTTP listener. Defaults to `127.0.0.1:8080` directly and `0.0.0.0:8080` inside the image. Keep Docker port publishing on loopback and use the same host and container port, since the API validates the request Host. |
+| `DEV_HTTP_ADDR` | Optional development setting. Allows requests through the Vite proxy using its browser-facing Host and Origin. It accepts a loopback IP and port only, for example `127.0.0.1:5173`. `make dev` sets it automatically. |
+
+Both Datastore settings are checked at startup. Connections use the specified emulator endpoint without credentials. The legacy Datastore emulator has best-effort compatibility.
+
+## Browse and edit entities
+
+Choose a Namespace and Kind, then click a row to open its details. Use Refresh after writing data from another client. Sorting uses Datastore indexes. Entities without the sort property or with an unindexed value for that property may be absent from the sorted results.
+
+| Editable type | Input |
+| --- | --- |
+| String | Text. Editing in a multiline field normalizes CRLF and CR line endings to LF. |
+| Integer | Decimal integer within the signed 64-bit range. |
+| Double | Finite number. |
+| Boolean | True or False. |
+| Timestamp | RFC 3339 timestamp. |
+
+Keys, property names, types, index settings, and complex values are read-only. Save applies changed values while preserving the stored types, index settings, and other properties. Cancel discards unsaved edits. Coordinate with other writers when editing the same Entity. The console does not detect concurrent changes between opening the editor and saving.
+
+## Delete entities
+
+Use Delete from the detail dialog, Delete Selected for the current page's checked rows, or Delete All for the entire selected Namespace and Kind. Every operation asks for confirmation. Delete All includes rows outside the current page and sort results.
+
+Stop external writes to the target Kind during Delete All. The console deletes in batches of up to 500 entities with a 60-second timeout for the operation. If a batch fails or the operation times out, earlier batches can already be committed. Check the refreshed list for remaining entities and run Delete All again if needed. There is no automatic retry, rollback, or Undo.
+
+## Develop and test
+
+Install the dependencies with `npm --prefix frontend ci`, set the two Datastore variables, and run `make dev`. Open <http://127.0.0.1:5173>. Vite proxies the API to `127.0.0.1:8080`. This development build does not need built frontend assets.
+
+- `make generate` regenerates the tracked Go and TypeScript API bindings from OpenAPI.
+- `make test` runs Go tests, TypeScript type checking, and frontend tests. After `make build`, run `(cd backend && go test -tags embed_ui ./web)` to check embedded asset and API routing.
+- `make test-emulator` starts a disposable Firestore emulator in Datastore mode using Docker. Alternatively start it with a local Google Cloud CLI using `make test-emulator-host`. In a second terminal run `TEST_DATASTORE_EMULATOR_HOST=127.0.0.1:18081 make test` to include the integration tests. Use a dedicated test emulator. The tests write and delete data in project `datastore-console-test`.
+- `make clean` removes the frontend bundles and distribution binary. Generated API bindings stay tracked.

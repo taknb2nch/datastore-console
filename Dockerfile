@@ -1,0 +1,21 @@
+FROM node:24-bookworm-slim AS frontend
+WORKDIR /src/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+FROM golang:1.27-bookworm AS backend
+WORKDIR /src/backend
+COPY backend/go.mod backend/go.sum ./
+RUN go mod download
+COPY backend/ ./
+COPY --from=frontend /src/frontend/dist ./web/dist
+RUN CGO_ENABLED=0 go build -tags embed_ui -o /out/datastore-console ./cmd/datastore-console
+
+FROM scratch
+COPY --from=backend /out/datastore-console /datastore-console
+USER 65532:65532
+ENV HTTP_ADDR=0.0.0.0:8080
+EXPOSE 8080
+ENTRYPOINT ["/datastore-console"]

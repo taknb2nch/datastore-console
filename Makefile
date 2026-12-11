@@ -1,13 +1,27 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
+IMAGE ?= datastore-console:local
 TEST_EMULATOR_IMAGE ?= gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
 
-.PHONY: generate dev test test-emulator test-emulator-host review
+.PHONY: generate build dev test docker clean test-emulator test-emulator-host review
 
 generate:
 	cd backend && go tool oapi-codegen -config ../openapi/oapi-codegen.yaml ../openapi/openapi.yaml
 	npm --prefix frontend run generate
+
+build:
+	npm --prefix frontend run build
+	rm -rf backend/web/dist
+	cp -R frontend/dist backend/web/dist
+	cd backend && CGO_ENABLED=0 go build -tags embed_ui -o ../bin/datastore-console ./cmd/datastore-console
+
+docker:
+	docker build -t $(IMAGE) .
+
+clean:
+	rm -rf frontend/dist backend/web/dist
+	rm -f bin/datastore-console
 
 dev:
 	@work=$$(mktemp -d); \

@@ -15,6 +15,7 @@ import (
 	"datastore-console/backend/api"
 	"datastore-console/backend/config"
 	"datastore-console/backend/datastore"
+	"datastore-console/backend/web"
 )
 
 func main() {
@@ -50,8 +51,9 @@ func run(ctx context.Context) (err error) {
 		return fmt.Errorf("listen for HTTP requests: %w", err)
 	}
 
+	handler := api.NewDevelopmentHandler(cfg.HTTPAddr, cfg.DevHTTPAddr, client)
 	server := &http.Server{
-		Handler:           api.NewDevelopmentHandler(cfg.HTTPAddr, cfg.DevHTTPAddr, client),
+		Handler:           web.NewHandler(handler),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
