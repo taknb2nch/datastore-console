@@ -86,7 +86,7 @@ func TestEmulatorEdit(t *testing.T) {
 	saved := read("PATCH", `{"changes":[{"name":"label","value":"after"},
 		{"name":"dotted.property","value":"9223372036854775807"},{"name":"double","value":"1.25e-2"},
 		{"name":"path\\\u0060","value":"after"},
-		{"name":"boolean","value":false},{"name":"timestamp","value":"2026-01-01T01:00:00.123456+01:00"}]}`)
+		{"name":"boolean","value":false},{"name":"timestamp","value":"2026-01-01T01:00:00.123456000+01:00"}]}`)
 	after := read("GET", "")
 
 	if after.Key != before.Key || !reflect.DeepEqual(after.KeyPath, before.KeyPath) || len(after.Properties) != len(initial) {

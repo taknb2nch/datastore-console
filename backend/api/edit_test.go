@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -19,15 +20,15 @@ import (
 type editStore struct {
 	consoleStore
 	get    func(*datastore.Key, *datastore.PropertyList) error
-	mutate func() error
+	mutate func(*datastore.Key, datastore.PropertyList, []string) error
 }
 
 func (s editStore) Get(_ context.Context, key *datastore.Key, dst interface{}) error {
 	return s.get(key, dst.(*datastore.PropertyList))
 }
 
-func (s editStore) UpdateEntity(_ context.Context, _ *datastore.Key, _ datastore.PropertyList) error {
-	return s.mutate()
+func (s editStore) UpdateEntity(_ context.Context, key *datastore.Key, properties datastore.PropertyList, names []string) error {
+	return s.mutate(key, properties, names)
 }
 
 func entityURL(key *datastore.Key) string {
@@ -90,7 +91,7 @@ func TestPatchValidation(t *testing.T) {
 
 			return nil
 		},
-		mutate: func() error {
+		mutate: func(*datastore.Key, datastore.PropertyList, []string) error {
 			t.Fatal("invalid patch reached mutation")
 			return nil
 		},
@@ -141,7 +142,9 @@ func TestEntityNotFound(t *testing.T) {
 
 				return nil
 			},
-			mutate: func() error { return status.Error(codes.NotFound, "Entity no longer exists.") },
+			mutate: func(*datastore.Key, datastore.PropertyList, []string) error {
+				return status.Error(codes.NotFound, "Entity no longer exists.")
+			},
 		}
 		method := "GET"
 
@@ -171,7 +174,8 @@ func TestEditedValuePrecision(t *testing.T) {
 		{0.0, `"1e309"`, nil},
 		{0.0, `"NaN"`, nil},
 		{false, `false`, false},
-		{time.Time{}, `"2026-01-01T01:00:00.123456789+01:00"`, time.Date(2026, 1, 1, 0, 0, 0, 123456789, time.UTC)},
+		{time.Time{}, `"2026-01-01T01:00:00.123456000+01:00"`, time.Date(2026, 1, 1, 0, 0, 0, 123456000, time.UTC)},
+		{time.Time{}, `"2026-01-01T01:00:00.123456789+01:00"`, nil},
 		{time.Time{}, `"2026-01-01T01:00:00.1234567890Z"`, nil},
 		{time.Time{}, `"2026-01-01T01:00:00+24:00"`, nil},
 	} {
@@ -180,5 +184,73 @@ func TestEditedValuePrecision(t *testing.T) {
 		if got != test.want || (err != nil) != (test.want == nil) {
 			t.Errorf("edit %T with %s got %v (%v), want %v", test.old, test.raw, got, err, test.want)
 		}
+	}
+}
+
+func TestPatchEntityPreservesProperties(t *testing.T) {
+	key := datastore.NameKey("Item", "target", nil)
+	handler := NewHandler("127.0.0.1:8080", editStore{
+		get: func(_ *datastore.Key, dst *datastore.PropertyList) error {
+			*dst = datastore.PropertyList{
+				{Name: "count", Value: int64(1), NoIndex: true},
+				{Name: "array", Value: []any{"untouched", int64(2)}, NoIndex: true},
+			}
+
+			return nil
+		},
+		mutate: func(gotKey *datastore.Key, properties datastore.PropertyList, names []string) error {
+			want := datastore.PropertyList{
+				{Name: "count", Value: int64(9007199254740993), NoIndex: true},
+				{Name: "array", Value: []any{"untouched", int64(2)}, NoIndex: true},
+			}
+
+			if !key.Equal(gotKey) || !reflect.DeepEqual(properties, want) || !reflect.DeepEqual(names, []string{"count"}) {
+				t.Fatalf("unexpected update: %v, %+v, %v", gotKey, properties, names)
+			}
+
+			return nil
+		},
+	})
+	res := entityRequest(handler, "PATCH", entityURL(key), "application/json", `{"changes":[{"name":"count","value":"9007199254740993"}]}`)
+	var entity Entity
+
+	if res.Code != 200 || json.Unmarshal(res.Body.Bytes(), &entity) != nil || entity.Key != key.Encode() ||
+		len(entity.Properties) != 2 || entity.Properties[0].Value != "9007199254740993" || entity.Properties[0].Indexed {
+		t.Fatalf("PATCH returned %d: %s", res.Code, res.Body)
+	}
+}
+
+func TestPatchEntityRejectsForeignAuthority(t *testing.T) {
+	handler := NewHandler("127.0.0.1:8080", editStore{})
+	target := entityURL(datastore.NameKey("Item", "target", nil))
+
+	for _, authority := range []struct{ host, origin string }{
+		{"other.example:8080", ""},
+		{"127.0.0.1:8080", "http://other.example:8080"},
+	} {
+		req := httptest.NewRequest("PATCH", target, strings.NewReader(`{"changes":[{"name":"count","value":"1"}]}`))
+		req.Host = authority.host
+		req.Header.Set("Content-Type", "application/json")
+
+		if authority.origin != "" {
+			req.Header.Set("Origin", authority.origin)
+		}
+
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, req)
+
+		if res.Code != 400 {
+			t.Errorf("PATCH from %+v returned %d: %s", authority, res.Code, res.Body)
+		}
+	}
+}
+
+func TestPatchEntityRejectsMetadataKind(t *testing.T) {
+	handler := NewHandler("127.0.0.1:8080", editStore{})
+	target := entityURL(datastore.NameKey("__kind__", "Item", nil))
+	res := entityRequest(handler, "PATCH", target, "application/json", `{"changes":[{"name":"count","value":"1"}]}`)
+
+	if res.Code != 400 {
+		t.Fatalf("PATCH for metadata returned %d: %s", res.Code, res.Body)
 	}
 }

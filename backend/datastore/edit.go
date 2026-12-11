@@ -9,15 +9,16 @@ import (
 
 var escapePropertyPath = strings.NewReplacer(`\`, `\\`, "`", "\\`")
 
-func (c *Client) UpdateEntity(ctx context.Context, key *gcdatastore.Key, changes gcdatastore.PropertyList) error {
-	paths := make([]string, 0, len(changes))
+func (c *Client) UpdateEntity(ctx context.Context, key *gcdatastore.Key, properties gcdatastore.PropertyList, changedNames []string) error {
+	paths := make([]string, 0, len(changedNames))
 
-	for _, property := range changes {
-		paths = append(paths, "`"+escapePropertyPath.Replace(property.Name)+"`")
+	for _, name := range changedNames {
+		paths = append(paths, "`"+escapePropertyPath.Replace(name)+"`")
 	}
 
-	// The mask preserves stored values and per-element index flags that PropertyList cannot round-trip.
-	mutation := gcdatastore.NewUpdate(key, &changes).WithPropertyMask(paths...)
+	// Include all properties so a legacy server that ignores the mask does not drop unmodified fields.
+	// On servers that apply the mask, untouched values keep their original wire representation.
+	mutation := gcdatastore.NewUpdate(key, &properties).WithPropertyMask(paths...)
 	_, err := c.Mutate(ctx, mutation)
 
 	return err

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"cloud.google.com/go/datastore"
@@ -20,7 +21,7 @@ const maxPatchBytes = 8 << 20
 
 type entityStore interface {
 	Get(context.Context, *datastore.Key, interface{}) error
-	UpdateEntity(context.Context, *datastore.Key, datastore.PropertyList) error
+	UpdateEntity(context.Context, *datastore.Key, datastore.PropertyList, []string) error
 }
 
 type propertyChange struct {
@@ -94,6 +95,11 @@ func entityDetails(client entityStore) http.HandlerFunc {
 		var changes []propertyChange
 
 		if r.Method == http.MethodPatch {
+			if strings.HasPrefix(key.Kind, "__") && strings.HasSuffix(key.Kind, "__") {
+				writeError(w, http.StatusBadRequest, INVALIDARGUMENT, "Metadata kinds are read-only.")
+				return
+			}
+
 			changes, err = decodeChanges(w, r)
 
 			if err != nil {
@@ -117,10 +123,10 @@ func entityDetails(client entityStore) http.HandlerFunc {
 			return
 		}
 
-		var updates datastore.PropertyList
+		var changedNames []string
 
 		if len(changes) != 0 {
-			updates, err = applyChanges(properties, changes)
+			changedNames, err = applyChanges(properties, changes)
 
 			if err != nil {
 				writeError(w, http.StatusBadRequest, INVALIDARGUMENT, err.Error())
@@ -135,8 +141,8 @@ func entityDetails(client entityStore) http.HandlerFunc {
 			return
 		}
 
-		if len(updates) != 0 {
-			if err := client.UpdateEntity(ctx, key, updates); err != nil {
+		if len(changedNames) != 0 {
+			if err := client.UpdateEntity(ctx, key, properties, changedNames); err != nil {
 				writeQueryError(w, err)
 				return
 			}
@@ -147,14 +153,14 @@ func entityDetails(client entityStore) http.HandlerFunc {
 	}
 }
 
-func applyChanges(properties datastore.PropertyList, changes []propertyChange) (datastore.PropertyList, error) {
+func applyChanges(properties datastore.PropertyList, changes []propertyChange) ([]string, error) {
 	byName := make(map[string]int, len(properties))
 
 	for index, property := range properties {
 		byName[property.Name] = index
 	}
 
-	updates := make(datastore.PropertyList, 0, len(changes))
+	changedNames := make([]string, 0, len(changes))
 
 	for _, change := range changes {
 		name := *change.Name
@@ -172,10 +178,10 @@ func applyChanges(properties datastore.PropertyList, changes []propertyChange) (
 
 		delete(byName, name)
 		properties[index].Value = value
-		updates = append(updates, properties[index])
+		changedNames = append(changedNames, name)
 	}
 
-	return updates, nil
+	return changedNames, nil
 }
 
 var (
@@ -239,6 +245,10 @@ func editedValue(property datastore.Property, raw json.RawMessage) (any, error) 
 		parsed, err := time.Parse(time.RFC3339Nano, input)
 
 		if err == nil && timestampPattern.MatchString(input) && parsed.UTC().Year() >= 1 && parsed.UTC().Year() <= 9999 {
+			if parsed.Nanosecond()%1000 != 0 {
+				return nil, errors.New("Timestamp precision must be representable in whole microseconds.")
+			}
+
 			return parsed.UTC(), nil
 		}
 
