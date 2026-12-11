@@ -1,0 +1,717 @@
+openapi: 3.1.0
+info:
+  title: Datastore Console API
+  version: 0.1.0
+  description: docs/SPEC.md と docs/PLAN.md に基づくローカルエミュレータ専用 API。openapi/openapi.yaml を API 契約の正とし、Go と TypeScript のコード生成に使用する。
+servers:
+- url: /api
+paths:
+  /status:
+    get:
+      operationId: getStatus
+      summary: 接続状態
+      parameters: []
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Status'
+        '400':
+          description: 入力不正。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 対象なし。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 競合。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 内部エラー。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: エミュレータ障害。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: タイムアウト。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: 接続確認の結果を connected で返す。エミュレータ接続失敗も connected=false と message で表現する。
+  /namespaces:
+    get:
+      operationId: listNamespaces
+      summary: Namespace 一覧
+      parameters: []
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Namespaces'
+        '400':
+          description: 入力不正。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 対象なし。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 競合。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 内部エラー。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: エミュレータ障害。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: タイムアウト。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: デフォルト Namespace は空文字列として常に含める。
+  /kinds:
+    get:
+      operationId: listKinds
+      summary: Kind 一覧
+      parameters:
+      - $ref: '#/components/parameters/Namespace'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Kinds'
+        '400':
+          description: 入力不正。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 対象なし。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 競合。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 内部エラー。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: エミュレータ障害。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: タイムアウト。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /entities:
+    get:
+      operationId: listEntities
+      summary: Entity 一覧
+      parameters:
+      - $ref: '#/components/parameters/Namespace'
+      - $ref: '#/components/parameters/Kind'
+      - $ref: '#/components/parameters/Limit'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Sort'
+      - $ref: '#/components/parameters/Direction'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntityPage'
+        '400':
+          description: 入力不正。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 対象なし。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 競合。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 内部エラー。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: エミュレータ障害。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: タイムアウト。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: Datastore クエリでソートする。最終ページの nextCursor は null。
+  /entity:
+    get:
+      operationId: getEntity
+      summary: Entity 詳細
+      parameters:
+      - $ref: '#/components/parameters/Namespace'
+      - $ref: '#/components/parameters/Kind'
+      - $ref: '#/components/parameters/Key'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entity'
+        '400':
+          description: 入力不正。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 対象なし。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 競合。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 内部エラー。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: エミュレータ障害。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: タイムアウト。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      operationId: updateEntity
+      summary: 既存 Property の値変更
+      parameters:
+      - $ref: '#/components/parameters/Namespace'
+      - $ref: '#/components/parameters/Kind'
+      - $ref: '#/components/parameters/Key'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Entity'
+        '400':
+          description: 入力不正。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 対象なし。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 競合。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 内部エラー。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: エミュレータ障害。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: タイムアウト。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchRequest'
+      description: 既存の型・インデックス設定を維持する。未変更 Property は保持する。型変更・追加・削除は不可。
+    delete:
+      operationId: deleteEntity
+      summary: 単一削除
+      parameters:
+      - $ref: '#/components/parameters/Namespace'
+      - $ref: '#/components/parameters/Kind'
+      - $ref: '#/components/parameters/Key'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResult'
+        '400':
+          description: 入力不正。削除済みと確認できた件数を deletedCount に含める。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 対象なし。削除済みと確認できた件数を deletedCount に含める。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 競合。削除済みと確認できた件数を deletedCount に含める。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 内部エラー。削除済みと確認できた件数を deletedCount に含める。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: エミュレータ障害。削除済みと確認できた件数を deletedCount に含める。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: タイムアウト。削除済みと確認できた件数を deletedCount に含める。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /entities/delete:
+    post:
+      operationId: deleteSelectedEntities
+      summary: 選択削除
+      parameters:
+      - $ref: '#/components/parameters/Namespace'
+      - $ref: '#/components/parameters/Kind'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResult'
+        '400':
+          description: 入力不正。削除済みと確認できた件数を deletedCount に含める。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 対象なし。削除済みと確認できた件数を deletedCount に含める。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 競合。削除済みと確認できた件数を deletedCount に含める。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 内部エラー。削除済みと確認できた件数を deletedCount に含める。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: エミュレータ障害。削除済みと確認できた件数を deletedCount に含める。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: タイムアウト。削除済みと確認できた件数を deletedCount に含める。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteRequest'
+  /entities/delete-all:
+    post:
+      operationId: deleteAllEntities
+      summary: 全件削除
+      parameters:
+      - $ref: '#/components/parameters/Namespace'
+      - $ref: '#/components/parameters/Kind'
+      responses:
+        '200':
+          description: 成功。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeleteResult'
+        '400':
+          description: 入力不正。削除済みと確認できた件数を deletedCount に含める。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 対象なし。削除済みと確認できた件数を deletedCount に含める。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 競合。削除済みと確認できた件数を deletedCount に含める。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 内部エラー。削除済みと確認できた件数を deletedCount に含める。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: エミュレータ障害。削除済みと確認できた件数を deletedCount に含める。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: タイムアウト。削除済みと確認できた件数を deletedCount に含める。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      description: 指定 Namespace・Kind の全 Entity を削除する。ページやソート条件に依存しない。非トランザクションの分割処理であり、途中失敗時のロールバックは行わない。
+components:
+  parameters:
+    Namespace:
+      name: namespace
+      in: query
+      required: false
+      schema:
+        type: string
+        default: ''
+      description: 空文字列はデフォルト Namespace。
+    Kind:
+      name: kind
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+      description: ''
+    Key:
+      name: key
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+      description: 不透明な可逆 Key。Namespace と Kind の一致を検証する。
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        enum:
+        - 25
+        - 50
+        - 100
+        default: 50
+      description: ''
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema: &id001
+        type: string
+      description: 前ページの nextCursor。条件変更時は破棄する。
+    Sort:
+      name: sort
+      in: query
+      required: false
+      schema:
+        type: string
+        default: __key__
+      description: __key__ または Property 名。
+    Direction:
+      name: direction
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - asc
+        - desc
+        default: asc
+      description: ''
+  schemas:
+    Status:
+      type: object
+      additionalProperties: false
+      required:
+      - connected
+      properties:
+        connected: &id002
+          type: boolean
+        message: *id001
+    Namespaces:
+      type: object
+      additionalProperties: false
+      required:
+      - namespaces
+      properties:
+        namespaces:
+          type: array
+          items: *id001
+    Kinds:
+      type: object
+      additionalProperties: false
+      required:
+      - kinds
+      properties:
+        kinds:
+          type: array
+          items: *id001
+    KeyPathElement:
+      oneOf:
+      - type: object
+        additionalProperties: false
+        required:
+        - kind
+        - id
+        properties:
+          kind: *id001
+          id:
+            type: string
+            pattern: ^-?[0-9]+$
+      - type: object
+        additionalProperties: false
+        required:
+        - kind
+        - name
+        properties:
+          kind: *id001
+          name: *id001
+    Property:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - type
+      - value
+      - indexed
+      - editable
+      properties:
+        name: *id001
+        type:
+          type: string
+          enum:
+          - String
+          - Integer
+          - Double
+          - Boolean
+          - Timestamp
+          - 'Null'
+          - Blob
+          - Key
+          - GeoPoint
+          - Array
+          - EmbeddedEntity
+        value:
+          description: 型に応じた JSON 値。Integer/Double/Timestamp は文字列。Boolean は boolean。Null
+            は null。Blob は Base64。Key、Array、EmbeddedEntity は型情報付き構造。
+        indexed: *id002
+        editable: *id002
+    Entity:
+      type: object
+      additionalProperties: false
+      required:
+      - key
+      - keyPath
+      - properties
+      properties:
+        key: *id001
+        keyPath:
+          type: array
+          items:
+            $ref: '#/components/schemas/KeyPathElement'
+        properties:
+          type: array
+          items:
+            $ref: '#/components/schemas/Property'
+    EntityPage:
+      type: object
+      additionalProperties: false
+      required:
+      - entities
+      - nextCursor
+      - hasNext
+      properties:
+        entities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Entity'
+        nextCursor:
+          type:
+          - string
+          - 'null'
+        hasNext: *id002
+    Change:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - value
+      properties:
+        name: *id001
+        value:
+          oneOf:
+          - *id001
+          - *id002
+    PatchRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - changes
+      properties:
+        changes:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/Change'
+    DeleteRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - keys
+      properties:
+        keys:
+          type: array
+          minItems: 1
+          items: *id001
+    DeleteResult:
+      type: object
+      additionalProperties: false
+      required:
+      - deletedCount
+      properties:
+        deletedCount: &id003
+          type: integer
+          minimum: 0
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+      - error
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required:
+          - code
+          - message
+          properties:
+            code:
+              type: string
+              enum:
+              - INVALID_ARGUMENT
+              - NOT_FOUND
+              - CONFLICT
+              - EMULATOR_ERROR
+              - TIMEOUT
+              - INTERNAL_ERROR
+            message: *id001
+        deletedCount: *id003

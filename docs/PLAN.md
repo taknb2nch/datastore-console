@@ -1,0 +1,209 @@
+# Datastore Console — PLAN
+
+## 1. 方針
+
+`SPEC.md` を基準として、Firestore の Datastore モードのエミュレータ専用の管理コンソールを実装する。本書は実装計画案であり、レビュー後にコミットしてから実装を開始する。仕様変更が必要な場合は、先に合意のうえ `SPEC.md` と必要に応じて本書を更新・コミットする。
+
+## 2. ディレクトリ構成
+
+```text
+.
+├── AGENTS.md
+├── README.md
+├── Makefile
+├── Dockerfile
+├── compose.yaml
+├── .gitignore
+├── .dockerignore
+├── docs/
+│   ├── SPEC.md
+│   └── PLAN.md
+├── openapi/
+│   ├── openapi.yaml
+│   └── oapi-codegen.yaml
+├── backend/
+│   ├── go.mod
+│   ├── go.sum
+│   ├── cmd/datastore-console/main.go
+│   ├── config/
+│   ├── datastore/
+│   ├── api/
+│   │   ├── generated.go
+│   │   └── server.go
+│   └── web/
+│       └── dist/     # embed 用成果物（Git 管理外）
+└── frontend/
+    ├── package.json
+    ├── package-lock.json
+    ├── index.html
+    ├── tsconfig.json
+    ├── vite.config.ts
+    ├── src/
+    │   ├── api/
+    │   │   ├── generated.ts
+    │   │   └── client.ts
+    │   ├── components/
+    │   ├── App.tsx
+    │   ├── main.tsx
+    │   └── styles.css
+    └── dist/         # ビルド成果物（Git 管理外）
+``` 
+
+Go のモジュールは `backend/` に置く。`internal/`、`pkg/`、独立した Service / Repository 層は設けない。`cmd/datastore-console` は起動と依存関係の組み立て、`config` は設定、`datastore` はデータ操作、`api` は HTTP ハンドラ、`web` は静的ファイル配信を担当する。テストは対象パッケージに配置する。
+
+Go 標準の `net/http` と `embed` を使用する。フロントエンドは React + TypeScript + Vite とし、ルーターや大規模な状態管理ライブラリは導入しない。必要な依存関係は実装開始時に互換性を確認して固定し、ロックファイルをコミットする。
+
+## 3. 起動・接続
+
+- `DATASTORE_EMULATOR_HOST`、`DATASTORE_PROJECT_ID` を必須とする。空の場合はクライアントを作成せず起動を中止する。
+- エミュレータ向けの認証なし接続を明示し、本番へのフォールバックを行わない。
+- HTTP 待受設定として `HTTP_ADDR` を追加する案とする。直接起動時の既定値は `127.0.0.1:8080`、Docker 内では `0.0.0.0:8080` とする。Compose の公開ポートは `127.0.0.1:8080:8080` とする。
+- 接続状態は実際の Datastore API 呼び出しで確認する。接続失敗時は UI にエラーを表示し、再取得で復旧できるようにする。
+- 正常終了時は HTTP サーバーと Datastore クライアントを閉じる。
+
+## 4. REST API
+
+すべて `/api` 配下とし、JSON を使用する。Namespace のデフォルト値は空文字列で表現する。Namespace と Kind は URL のクエリパラメータ、複数 Key や変更内容は JSON body で渡す。
+
+| Method | Path | 用途 |
+| --- | --- | --- |
+| GET | `/api/status` | 接続状態 |
+| GET | `/api/namespaces` | Namespace 一覧 |
+| GET | `/api/kinds` | Kind 一覧 |
+| GET | `/api/entities` | Entity 一覧 |
+| GET | `/api/entity` | Entity 詳細 |
+| PATCH | `/api/entity` | 既存 Property の値変更 |
+| DELETE | `/api/entity` | 単一削除 |
+| POST | `/api/entities/delete` | 選択削除 |
+| POST | `/api/entities/delete-all` | 全件削除 |
+
+- `namespace`、`kind`、`key`（単一操作）、`limit`、`cursor`、`sort`、`direction` を対象 API に応じて受け取る。ページサイズは 25・50・100 のみ許可する。
+- 一覧応答は `{entities, nextCursor, hasNext}`。Entity は `{key, keyPath, properties}`、Property は `{name, type, value, indexed, editable}` とする。`keyPath` は祖先を含む Kind・ID または名前の配列とする。
+- PATCH は `{changes: [{name, value}]}` を受け取り、Key はクエリで指定する。選択削除は `{keys: [...]}` を受け取る。削除応答は `{deletedCount}` とする。
+- エラーは `{error: {code, message}, deletedCount?}` とし、入力不正・対象なし・競合・エミュレータ障害を区別する。削除途中のエラーでは確認済み件数を返す。HTTP ステータスも適切に設定する。
+- Key は可逆な不透明文字列（Go の Key.Encode/Decode を候補とする）で保持し、ID を JavaScript の number に変換しない。復号後に Namespace、Kind、完全な Key であることを検証する。祖先 Key を欠落させない。
+- API の入力サイズ、リクエストタイムアウト、エラー変換はバックエンドで管理する。具体値は実機検証により決める。
+
+### 4.1 OpenAPI とコード生成
+
+- `openapi/openapi.yaml` を API 契約の正とし、OpenAPI 3.1 を維持する。
+- `oapi-codegen` で Go の型と標準 HTTP サーバーのハンドラインターフェースを `backend/api/generated.go` に生成する。設定は `openapi/oapi-codegen.yaml` に置く。
+- `openapi-typescript` で TypeScript の型を `frontend/src/api/generated.ts` に生成する。
+- HTTP ハンドラと TypeScript API クライアントは手動実装する。生成コードは Git 管理し、直接編集しない。
+- `make generate` で両方を再生成する。生成ツールのバージョンを固定し、OpenAPI 3.1 の対応状況、nullable、oneOf、任意 JSON 値の生成結果を Phase 0 で検証する。
+- API の変更は先に OpenAPI 定義を更新し、仕様変更を伴う場合は SPEC・PLAN も更新してコミットした後に実装する。
+
+## 5. Datastore 操作
+
+### 5.1 Namespace・Kind
+
+メタデータクエリ（`__namespace__`、`__kind__`）を利用する。デフォルト Namespace はデータがなくても選択できるようにする。内部メタデータ Kind は通常の削除対象にしない。Firestore エミュレータで取得結果を検証する。
+
+### 5.2 一覧・ページネーション
+
+- `datastore.PropertyList` を使用し、スキーマを固定しない。
+- 初期ソートは Key 昇順。Property ソートは Datastore に委ね、失敗時はエラーを返す。
+- 指定件数分を取得した直後の Cursor を保持し、追加の1件を確認して `hasNext` を判定する。追加確認分を次ページの Cursor に含めない。
+- フロントエンドは各ページ開始時の Cursor を履歴として保持し、Previous / Next を実現する。
+- 列はページ内の Property 名の和集合とし、Key の後は名前順とする。存在しない値と Null は区別する。
+- ソート条件などの変更で Cursor 履歴・選択状態を初期化する。手動再取得および編集・削除後も先頭ページに戻る案とする。
+- 同時に外部更新があった場合の一覧のスナップショット整合性は保証しない。
+
+### 5.3 詳細・編集
+
+| Datastore 型 | 初期実装の編集方法 |
+| --- | --- |
+| String | テキスト入力 |
+| Integer | 10進文字列として入力し int64 の範囲を検証 |
+| Double | 数値文字列として入力し有限値を検証 |
+| Boolean | true / false 選択 |
+| Timestamp | RFC3339 形式の入力、精度を維持 |
+| Null / Blob / Key / GeoPoint / Array / Embedded Entity 等 | 表示のみ |
+
+Integer、Double、Timestamp などは API 上の文字列表現を使い、JavaScript の精度喪失を避ける。Blob は Base64、Key は祖先を含む表現、配列・埋め込み Entity は型情報を含めた読み取り専用表示とする。非有限 Double は表示のみとする。
+
+保存時はバックエンドで最新 Entity を取得し、既存の Property 名・型・インデックス設定を基準に変更対象を検証する。単一 Entity の読み取り・変更・保存はトランザクション内で行い、存在しない Entity の新規作成を防ぐ。変更対象外の Property は元の値のまま保持する。既存値との同時編集競合については、初期実装では同じ Property への後勝ちとし、変更対象外の Property は最新値を維持する。型が変更されていた場合は保存を拒否する。
+
+### 5.4 削除
+
+- 単一削除・選択削除は Key を検証して実行する。選択削除は重複 Key を除く。
+- 全件削除は Namespace・Kind を指定した Key-only クエリを使用し、画面のソート条件・Cursor に依存させない。
+- 最大500件を取得して削除し、先頭から再取得する処理を繰り返す。空になれば完了とする。削除しながら Cursor を進める方式は採用しない。
+- バッチは非トランザクションで実行する。長い Key によるリクエストサイズ超過も検証し、必要なら分割単位を縮小する。
+- エラー発生時は処理を中断し、成功を確認できたバッチまたは個別操作の件数を返す。結果不明の操作は成功件数に含めず、その旨を表示する。
+- 削除中の外部からの追加・更新は排他しない。全件削除の実行中は外部書き込みを止めて利用することを README に記載する。無限実行を避けるためリクエストのキャンセル・タイムアウトを尊重する。
+
+## 6. フロントエンド
+
+英語のみの単一画面とし、ヘッダー、Namespace 選択、Kind 一覧、Entity テーブル、ページ操作、詳細モーダル、削除確認モーダルに分割する。
+
+- API 呼び出しと UI 状態を分離する。古い取得結果が新しい Namespace・Kind の表示を上書きしないようにする。
+- チェックボックス操作と行クリックを分離し、ページ内の全選択に対応する。複数ページ選択は行わない。
+- 編集可能な型のみ入力欄を表示し、未変更の Property は送信しない。保存失敗時は入力内容を維持する。
+- 全件削除の確認には Namespace と Kind を明示し、選択削除では対象件数を表示する。
+- 更新・削除中は重複操作と対象切り替えを無効化する。削除成功・部分失敗後は Kind と Entity 一覧を再取得し、部分失敗のメッセージを保持する。
+- 空になった Kind が一覧から消えた場合は Kind の選択を解除し、右ペインを空状態にする。
+- データなし、読み込み中、接続失敗、API エラーを区別する。
+- HTML として Property 値を解釈せず、テキストとして描画する。
+
+## 7. 実装順序
+
+| Phase | 実装内容 | 完了条件 |
+| --- | --- | --- |
+| 0 | SPEC・PLAN・OpenAPI のレビュー、コミット、依存関係の確定とコード生成検証 | 計画合意、バージョン固定、両言語の生成確認、レビュー実行環境の検証 |
+| 1 | Go 起動設定、接続、REST 基盤、テスト用エミュレータ | 必須設定検証、実機接続確認 |
+| 2 | Namespace・Kind・Entity 一覧、Key・型表現、Cursor | 実機で一覧・ソート・前後ページ取得を確認 |
+| 3 | React の基本画面、一覧操作 | ブラウザで Namespace・Kind・一覧操作が可能 |
+| 4 | Entity 詳細・値編集 | 型・インデックス・未変更値を維持して保存可能 |
+| 5 | 単一・選択・全件削除 | 対象範囲、分割削除、途中失敗を検証 |
+| 6 | embed、Docker、README、全体テスト | Node.js 不要の単一バイナリ・Docker で動作確認 |
+
+各 Phase はテストを追加し、完了条件を満たしてからコミットする。実機未確認の項目は未確認と明記する。
+
+### 7.1 ブランチ・レビュー運用
+
+各 Phase はマージ済みの `main` から専用ブランチを作成する。ブランチ名の例は以下のとおり。
+
+- `phase/0-initial-setup`
+- `phase/1-backend-foundation`
+- `phase/2-entity-query`
+- `phase/3-frontend`
+- `phase/4-entity-edit`
+- `phase/5-entity-delete`
+- `phase/6-build-and-release`
+
+Codex が実装・テスト・コミットを行い、Claude Code が `make review` で読み取り専用レビューを行う。Codex は妥当な指摘を修正し、再テスト・追加コミット・再レビューを行う。レビューは初回を含め最大3回とし、失敗した呼び出しも数える。未解決事項はユーザーに報告する。マージ・プッシュはユーザーのみが行い、次の Phase はユーザーの指示を待つ。Git 操作の詳細は AGENTS.md に従う。
+
+Phase 0 では Claude CLI の実行環境と権限制限を確認し、レビュー用 Makefile ターゲットを整備する。レビュー対象はコミット済みの `main...HEAD` の差分および仕様文書とし、Claude のツールは読み取り用途（Read、Glob、Grep）に限定する。差分は Codex 側で取得して標準入力で渡す。外部ツールやフック等による副作用を防げる設定を確認し、確認できない場合は自動レビューを実行せず相談する。初回の文書のみのレビューでは差分が空でも仕様文書を確認する。
+
+## 8. テスト方針
+
+- Go 単体テスト: 設定検証、Key 復号・対象検証、型変換、int64 境界値、入力検証、Cursor、削除件数・部分失敗。
+- HTTP テスト: `httptest` を利用し、正常応答とエラー、対象外 Key、未対応型の編集拒否を確認する。
+- エミュレータ統合テスト: 専用のテストプロジェクト・Namespace を利用し、デフォルト Namespace、祖先 Key、名前 Key、数値 ID、異なる Property 構成、非インデックス値、配列・埋め込み Entity の保持を確認する。
+- 一覧テスト: 0件、25/50/100件ちょうど、複数ページ、最終ページ、Property ソート、欠損 Property、非インデックス Property を確認する。
+- 削除テスト: 1件、選択削除、500件超の全件削除、別 Namespace・Kind の保持、部分失敗、空 Kind の選択解除を確認する。失敗はテスト用の操作層で注入する。
+- フロントエンド: 型チェック、ビルド、主要な状態遷移のテスト。ブラウザで編集・削除確認・エラー・ページ操作を確認する。
+- 配布テスト: Docker のビルド、エミュレータとの Compose 接続、Go バイナリ直接起動。従来のエミュレータは任意の互換性確認とし、リリース条件にしない。
+
+## 9. ビルド・配布
+
+開発ホストには Go と Node.js がインストール済みであり、通常の開発・生成・テストはホスト上で行う。Vite の開発サーバーと Go API を起動し、Vite の `/api` プロキシで Go に接続する。開発時は静的ファイルの embed を必須としない API 専用ビルド構成を用意し、配布用ビルドでは embed を有効にする（具体的なビルドタグ等は実装時に決定する）。
+
+| コマンド | 内容 |
+| --- | --- |
+| `make generate` | OpenAPI から Go・TypeScript コード生成 |
+| `make build` | フロントエンドのビルド、成果物のコピー、Go バイナリ生成 |
+| `make dev` | Go API と Vite 開発サーバー起動 |
+| `make test` | Go とフロントエンドのテスト・型チェック |
+| `make docker` | Docker イメージのビルド |
+| `make clean` | ビルド成果物の削除（Git 管理する生成コードは保持） |
+| `make review` | Claude Code による読み取り専用レビュー（1回分） |
+
+配布ビルドでは `frontend/dist/` の成果物を `backend/web/dist/` にコピーし、Go の `embed` で組み込む。Go のビルドは `backend/` を基準に行う。Docker はマルチステージビルドとし、Node.js による `npm ci` / フロントエンドビルド、成果物のコピー、Go ビルド、実行用イメージ作成を行う。実行用イメージおよびバイナリ直接起動には Go・Node.js を要求しない。
+
+README には起動方法、環境変数、Docker Compose の接続例、直接起動、編集対応型、全件削除の注意、テスト実行手順を記載する。Compose は開発用サンプルとし、既存エミュレータの保存データを自動変更・移行しない。
+
+## 10. レビュー時の確認事項
+
+本書で具体化した API、編集対応型、初期ソート、再取得時の先頭ページへの移動、空 Kind の選択解除、HTTP 待受設定、同時編集時の扱いを確認する。ライブラリの具体的なバージョン、メタデータクエリの実機挙動、削除バッチのサイズ、タイムアウト値は未検証であり、実装初期に確認する。SPEC の範囲を超える変更が必要になった場合は実装前に相談する。
