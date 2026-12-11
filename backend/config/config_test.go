@@ -1,0 +1,38 @@
+package config
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestLoad(t *testing.T) {
+	tests := []struct {
+		name, emulator, project, httpAddr, wantAddr, wantError string
+	}{
+		{"default", "firestore:8081", "test-project", "", "127.0.0.1:8080", ""},
+		{"custom", "[::1]:8081", "test-project", "0.0.0.0:8080", "0.0.0.0:8080", ""},
+		{"missing emulator", "", "test-project", "", "", "DATASTORE_EMULATOR_HOST"},
+		{"missing project", "firestore:8081", " ", "", "", "DATASTORE_PROJECT_ID"},
+		{"auto project", "firestore:8081", "*detect-project-id*", "", "", "DATASTORE_PROJECT_ID"},
+		{"invalid emulator", "https://firestore:8081", "test-project", "", "", "DATASTORE_EMULATOR_HOST"},
+		{"invalid listen address", "firestore:8081", "test-project", ":65536", "", "HTTP_ADDR"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("DATASTORE_EMULATOR_HOST", tt.emulator)
+			t.Setenv("DATASTORE_PROJECT_ID", tt.project)
+			t.Setenv("HTTP_ADDR", tt.httpAddr)
+			cfg, err := Load()
+			if tt.wantError != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantError) {
+					t.Fatalf("error = %v, want %s", err, tt.wantError)
+				}
+				return
+			}
+			want := Config{EmulatorHost: tt.emulator, ProjectID: tt.project, HTTPAddr: tt.wantAddr}
+			if err != nil || cfg != want {
+				t.Fatalf("Load() = %+v, %v, want %+v", cfg, err, want)
+			}
+		})
+	}
+}

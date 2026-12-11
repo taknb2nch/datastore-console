@@ -1,0 +1,85 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestStatus(t *testing.T) {
+	for _, probeErr := range []error{nil, errors.New("emulator unavailable"), context.DeadlineExceeded} {
+		handler := NewHandler("127.0.0.1:8080", func(ctx context.Context) error {
+			if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) > statusTimeout {
+				t.Fatal("expected bounded connection check")
+			}
+			return probeErr
+		})
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest("GET", "http://127.0.0.1:8080/api/status", nil))
+		if response.Code != http.StatusOK || response.Header().Get("Content-Type") != "application/json" ||
+			response.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("unexpected status response: %d %v", response.Code, response.Header())
+		}
+		var result Status
+		if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		if result.Connected != (probeErr == nil) {
+			t.Fatalf("connected = %v for probe error %v", result.Connected, probeErr)
+		}
+		if probeErr != nil && (result.Message == nil || !strings.Contains(*result.Message, probeErr.Error())) {
+			t.Fatalf("missing probe error in %s", response.Body.String())
+		}
+	}
+}
+
+func TestRequestAuthority(t *testing.T) {
+	tests := []struct {
+		name, bind, host string
+		origins          []string
+		want             int
+	}{
+		{"loopback", "127.0.0.1:8080", "127.0.0.1:8080", nil, 200},
+		{"container", "0.0.0.0:8080", "localhost:8080", []string{"http://localhost:8080"}, 200},
+		{"IPv6", "[::]:8080", "[::1]:8080", nil, 200},
+		{"default HTTP port", "127.0.0.1:80", "127.0.0.1:80", []string{"http://127.0.0.1"}, 200},
+		{"foreign host", "0.0.0.0:8080", "example.com:8080", nil, 400},
+		{"wrong port", "127.0.0.1:8080", "127.0.0.1:8081", nil, 400},
+		{"foreign origin", "127.0.0.1:8080", "127.0.0.1:8080", []string{"https://example.com"}, 400},
+		{"different scheme", "127.0.0.1:8080", "127.0.0.1:8080", []string{"https://127.0.0.1:8080"}, 400},
+		{"empty origin", "127.0.0.1:8080", "127.0.0.1:8080", []string{""}, 400},
+		{"multiple origins", "127.0.0.1:8080", "127.0.0.1:8080", []string{"http://127.0.0.1:8080", "http://example.com"}, 400},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handler := NewHandler(tt.bind, func(context.Context) error {
+				if tt.want != 200 {
+					t.Fatal("invalid request reached the emulator probe")
+				}
+				return nil
+			})
+			request := httptest.NewRequest("GET", "/api/status", nil)
+			request.Host = tt.host
+			for _, origin := range tt.origins {
+				request.Header.Add("Origin", origin)
+			}
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+			if response.Code != tt.want {
+				t.Fatalf("status = %d, want %d", response.Code, tt.want)
+			}
+			if tt.want == http.StatusBadRequest {
+				var body Error
+				if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil ||
+					body.Error.Code != INVALIDARGUMENT || body.Error.Message == "" {
+					t.Fatalf("unexpected error response: %s", response.Body.String())
+				}
+			}
+		})
+	}
+}
