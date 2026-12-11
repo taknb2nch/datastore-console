@@ -3,7 +3,9 @@ package datastore
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
+	"strings"
 
 	gcdatastore "cloud.google.com/go/datastore"
 )
@@ -95,24 +97,33 @@ func deleteBatches(ctx context.Context, keys []*gcdatastore.Key, remove func(con
 }
 
 // Match DeleteMulti's deduplication so colliding keys go to separate commits.
+// Run TestEmulatorDeletes when updating the Datastore SDK.
 func sdkDeleteKey(key *gcdatastore.Key) string {
-	var parent string
+	var path []*gcdatastore.Key
 
-	if key.Parent != nil {
-		parent = sdkDeleteKey(key.Parent)
+	for part := key; part != nil; part = part.Parent {
+		path = append(path, part)
 	}
 
-	name := key.Name
+	var signature strings.Builder
 
-	if name == "" {
-		name = strconv.FormatInt(key.ID, 10)
+	for _, part := range slices.Backward(path) {
+		signature.WriteByte('/')
+		signature.WriteString(part.Kind)
+		signature.WriteByte(',')
+		name := part.Name
+
+		if name == "" {
+			name = strconv.FormatInt(part.ID, 10)
+		}
+
+		signature.WriteString(name)
+
+		if part.Namespace != "" {
+			signature.WriteByte(',')
+			signature.WriteString(part.Namespace)
+		}
 	}
 
-	path := parent + "/" + key.Kind + "," + name
-
-	if key.Namespace != "" {
-		path += "," + key.Namespace
-	}
-
-	return path
+	return signature.String()
 }

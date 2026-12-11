@@ -97,6 +97,25 @@ func TestDeleteRejectsInvalidRequests(t *testing.T) {
 	}
 }
 
+func TestDeleteRoutesRejectWrongMethodAndHost(t *testing.T) {
+	handler := NewHandler("127.0.0.1:8080", deletionStore{})
+
+	for _, target := range []string{deleteSelectedURL, deleteAllURL} {
+		response := entityRequest(handler, "GET", target, "", "")
+
+		if response.Code != http.StatusMethodNotAllowed || response.Header().Get("Allow") != "POST" {
+			t.Errorf("GET %s: %d, Allow %q", target, response.Code, response.Header().Get("Allow"))
+		}
+	}
+
+	target := strings.Replace(deleteAllURL, "127.0.0.1", "external.test", 1)
+	response := entityRequest(handler, "POST", target, "application/json", `{"namespace":"","kind":"Item"}`)
+
+	if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "Invalid Host") {
+		t.Fatalf("invalid Host: %d %s", response.Code, response.Body)
+	}
+}
+
 func TestDeleteSuccessAndError(t *testing.T) {
 	key := datastore.IDKey("Item", 9007199254740993, datastore.NameKey("Parent", "ancestor", nil))
 	calls := 0
