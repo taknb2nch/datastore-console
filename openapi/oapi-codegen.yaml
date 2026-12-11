@@ -2,4 +2,4 @@ package: api
 generate:
   models: true
   std-http-server: true
-output: api/generated.go
+output: api/openapi.gen.go

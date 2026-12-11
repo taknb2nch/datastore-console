@@ -2,7 +2,7 @@
   "name": "datastore-console",
   "private": true,
   "scripts": {
-    "generate": "openapi-typescript ../openapi/openapi.yaml -o src/api/generated.ts",
+    "generate": "openapi-typescript ../openapi/openapi.yaml -o src/api/openapi.gen.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
