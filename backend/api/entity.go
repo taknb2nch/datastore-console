@@ -100,7 +100,7 @@ func encodeValue(value any) (PropertyType, any, bool, error) {
 	case bool:
 		return PropertyTypeBoolean, value, true, nil
 	case time.Time:
-		return PropertyTypeTimestamp, value.Format(time.RFC3339Nano), true, nil
+		return PropertyTypeTimestamp, value.UTC().Format(time.RFC3339Nano), true, nil
 	case []byte:
 		return PropertyTypeBlob, base64.StdEncoding.EncodeToString(value), false, nil
 	case datastore.GeoPoint:

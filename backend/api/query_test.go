@@ -57,6 +57,8 @@ func TestListEntitiesError(t *testing.T) {
 		{status.Error(codes.InvalidArgument, "invalid cursor contents"), 400, INVALIDARGUMENT},
 		{status.Error(codes.FailedPrecondition, "index is unavailable"), 400, INVALIDARGUMENT},
 		{context.DeadlineExceeded, 504, TIMEOUT},
+		{context.Canceled, 500, INTERNALERROR},
+		{status.Error(codes.Canceled, "canceled"), 500, INTERNALERROR},
 		{status.Error(codes.DeadlineExceeded, "deadline"), 504, TIMEOUT},
 		{errors.New("emulator unavailable"), 503, EMULATORERROR},
 	} {
@@ -78,8 +80,48 @@ func TestListEntitiesError(t *testing.T) {
 		var body Error
 
 		if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil ||
-			response.Code != tt.http || body.Error.Code != tt.code || !strings.Contains(body.Error.Message, tt.err.Error()) {
+			response.Code != tt.http || body.Error.Code != tt.code || body.Error.Message == "" {
 			t.Errorf("error %v: status %d, body %s", tt.err, response.Code, response.Body)
+		}
+	}
+}
+
+type metadataErrorStore struct {
+	queryStore
+}
+
+func (metadataErrorStore) ListNamespaces(context.Context) ([]string, error) {
+	return nil, status.Error(codes.Unavailable, "metadata unavailable")
+}
+
+func (metadataErrorStore) ListKinds(_ context.Context, namespace string) ([]string, error) {
+	if namespace != "test" {
+		return nil, status.Error(codes.Internal, "wrong namespace")
+	}
+
+	return nil, status.Error(codes.DeadlineExceeded, "metadata query timed out")
+}
+
+func TestListMetadataError(t *testing.T) {
+	handler := NewHandler("127.0.0.1:8080", metadataErrorStore{})
+
+	for _, tt := range []struct {
+		path string
+		http int
+		code ErrorErrorCode
+	}{
+		{"/api/namespaces", 503, EMULATORERROR},
+		{"/api/kinds?namespace=test", 504, TIMEOUT},
+		{"/api/kinds?namespace=test&namespace=other", 400, INVALIDARGUMENT},
+	} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest("GET", "http://127.0.0.1:8080"+tt.path, nil))
+
+		var body Error
+
+		if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil ||
+			response.Code != tt.http || body.Error.Code != tt.code || body.Error.Message == "" {
+			t.Errorf("%s: status %d, body %s", tt.path, response.Code, response.Body)
 		}
 	}
 }

@@ -52,9 +52,24 @@ func (c *Client) ListKinds(ctx context.Context, namespace string) ([]string, err
 			return nil, err
 		}
 
-		if key.Name != "" && !strings.HasPrefix(key.Name, "__") {
-			kinds = append(kinds, key.Name)
+		if key.Name == "" || strings.HasPrefix(key.Name, "__") {
+			continue
 		}
+
+		// The Firestore emulator's kind metadata can include kinds from
+		// other namespaces and kinds that have become empty.
+		query := gcdatastore.NewQuery(key.Name).Namespace(namespace).KeysOnly().Limit(1)
+		_, err = c.Run(ctx, query).Next(nil)
+
+		if errors.Is(err, iterator.Done) {
+			continue
+		}
+
+		if err != nil {
+			return nil, err
+		}
+
+		kinds = append(kinds, key.Name)
 	}
 
 	sort.Strings(kinds)

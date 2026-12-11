@@ -118,6 +118,9 @@ func TestRoutingErrors(t *testing.T) {
 	}{
 		{"GET", "/api/unknown", http.StatusNotFound, NOTFOUND, ""},
 		{"POST", "/api/status", http.StatusMethodNotAllowed, INVALIDARGUMENT, "GET, HEAD"},
+		{"POST", "/api/namespaces", http.StatusMethodNotAllowed, INVALIDARGUMENT, "GET, HEAD"},
+		{"POST", "/api/kinds", http.StatusMethodNotAllowed, INVALIDARGUMENT, "GET, HEAD"},
+		{"POST", "/api/entities", http.StatusMethodNotAllowed, INVALIDARGUMENT, "GET, HEAD"},
 	}
 
 	for _, tt := range tests {

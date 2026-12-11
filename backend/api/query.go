@@ -191,6 +191,11 @@ func writeQueryError(w http.ResponseWriter, err error) {
 		return
 	}
 
+	if errors.Is(err, context.Canceled) {
+		writeError(w, http.StatusInternalServerError, INTERNALERROR, "Query canceled.")
+		return
+	}
+
 	switch status.Code(err) {
 	case codes.InvalidArgument, codes.FailedPrecondition:
 		writeError(w, http.StatusBadRequest, INVALIDARGUMENT, err.Error())
@@ -198,6 +203,8 @@ func writeQueryError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, NOTFOUND, err.Error())
 	case codes.Aborted, codes.AlreadyExists:
 		writeError(w, http.StatusConflict, CONFLICT, err.Error())
+	case codes.Canceled:
+		writeError(w, http.StatusInternalServerError, INTERNALERROR, "Query canceled.")
 	case codes.DeadlineExceeded:
 		writeError(w, http.StatusGatewayTimeout, TIMEOUT, err.Error())
 	default:

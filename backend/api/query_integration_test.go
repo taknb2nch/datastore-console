@@ -42,6 +42,7 @@ func TestEmulatorLists(t *testing.T) {
 
 	handler := NewHandler("127.0.0.1:8080", client)
 	namespace := "phase2-" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	defaultKey := datastore.NameKey("Phase2Default-"+namespace, "name", nil)
 	const kind = "Phase2Item"
 	const firstID = int64(9007199254740993)
 	parent := datastore.NameKey("Parent", "ancestor", nil)
@@ -73,8 +74,8 @@ func TestEmulatorLists(t *testing.T) {
 
 	named := datastore.NameKey("Phase2Other", "name", nil)
 	named.Namespace = namespace
-	keys = append(keys, named)
-	rows = append(rows, datastore.PropertyList{})
+	keys = append(keys, named, defaultKey)
+	rows = append(rows, datastore.PropertyList{}, datastore.PropertyList{})
 
 	t.Cleanup(func() {
 		cleanupCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -95,6 +96,20 @@ func TestEmulatorLists(t *testing.T) {
 	if len(namespaces.Namespaces) == 0 || namespaces.Namespaces[0] != "" ||
 		!slices.Contains(namespaces.Namespaces, namespace) {
 		t.Fatalf("unexpected namespaces: %v", namespaces.Namespaces)
+	}
+
+	var defaultKinds Kinds
+	readQueryJSON(t, handler, "/api/kinds", nil, &defaultKinds)
+
+	if !slices.Contains(defaultKinds.Kinds, defaultKey.Kind) || slices.Contains(defaultKinds.Kinds, kind) {
+		t.Fatalf("unexpected default namespace kinds: %v", defaultKinds.Kinds)
+	}
+
+	var defaultPage EntityPage
+	readQueryJSON(t, handler, "/api/entities", url.Values{"kind": {defaultKey.Kind}}, &defaultPage)
+
+	if len(defaultPage.Entities) != 1 || defaultPage.Entities[0].Key != defaultKey.Encode() {
+		t.Fatalf("unexpected default namespace entities: %+v", defaultPage)
 	}
 
 	params := url.Values{"namespace": {namespace}}
@@ -118,8 +133,7 @@ func TestEmulatorLists(t *testing.T) {
 
 	for _, limit := range []string{"25", "50", "100"} {
 		t.Run("page size "+limit, func(t *testing.T) {
-			params.Set("limit", limit)
-			params.Del("cursor")
+			params := url.Values{"kind": {kind}, "namespace": {namespace}, "limit": {limit}}
 			var first EntityPage
 			readQueryJSON(t, handler, "/api/entities", params, &first)
 			size, _ := strconv.Atoi(limit)
@@ -138,6 +152,30 @@ func TestEmulatorLists(t *testing.T) {
 
 			if len(following.Entities) == 0 || following.Entities[0].Key != keys[size].Encode() {
 				t.Fatal("next page skipped or repeated an entity")
+			}
+
+			if following.HasNext {
+				if following.NextCursor == nil {
+					t.Fatal("missing third page cursor")
+				}
+
+				params.Set("cursor", *following.NextCursor)
+				var third EntityPage
+				readQueryJSON(t, handler, "/api/entities", params, &third)
+
+				if len(third.Entities) == 0 || third.Entities[0].Key != keys[2*size].Encode() {
+					t.Fatal("unexpected third page")
+				}
+
+				params.Set("cursor", *first.NextCursor)
+				var secondAgain EntityPage
+				readQueryJSON(t, handler, "/api/entities", params, &secondAgain)
+
+				if !slices.EqualFunc(following.Entities, secondAgain.Entities, func(a, b Entity) bool {
+					return a.Key == b.Key
+				}) {
+					t.Fatal("reloading the second page returned different keys")
+				}
 			}
 
 			params.Del("cursor")
@@ -185,12 +223,10 @@ func TestEmulatorLists(t *testing.T) {
 				params.Set("cursor", *page.NextCursor)
 			}
 
-			params.Del("cursor")
-			params.Del("sort")
-			params.Del("direction")
 		})
 	}
 
+	params.Set("limit", "100")
 	params.Set("sort", "-rank")
 	var ascending EntityPage
 	readQueryJSON(t, handler, "/api/entities", params, &ascending)
