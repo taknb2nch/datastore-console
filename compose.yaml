@@ -1,0 +1,21 @@
+services:
+  firestore:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    command:
+      - gcloud
+      - --project=datastore-console-local
+      - emulators
+      - firestore
+      - start
+      - --database-mode=datastore-mode
+      - --host-port=0.0.0.0:8081
+  console:
+    image: datastore-console:local
+    build: .
+    environment:
+      DATASTORE_EMULATOR_HOST: firestore:8081
+      DATASTORE_PROJECT_ID: datastore-console-local
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      - firestore
