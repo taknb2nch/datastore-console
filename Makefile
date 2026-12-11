@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
-.PHONY: generate test review
+.PHONY: generate test test-emulator review
 
 generate:
 	cd backend && go tool oapi-codegen -config ../openapi/oapi-codegen.yaml ../openapi/openapi.yaml
@@ -10,6 +10,10 @@ generate:
 test:
 	cd backend && go test ./...
 	npm --prefix frontend run typecheck
+
+# In-memory test instance. Run make test with TEST_DATASTORE_EMULATOR_HOST=127.0.0.1:18081.
+test-emulator:
+	gcloud --project=datastore-console-test emulators firestore start --database-mode=datastore-mode --host-port=127.0.0.1:18081
 
 review:
 	@head=$$(git rev-parse --verify HEAD); \
