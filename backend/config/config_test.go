@@ -30,14 +30,17 @@ func TestLoad(t *testing.T) {
 			t.Setenv("HTTP_ADDR", tt.httpAddr)
 
 			cfg, err := Load()
+
 			if tt.wantError != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantError) {
 					t.Fatalf("error = %v, want %s", err, tt.wantError)
 				}
+
 				return
 			}
 
 			want := Config{EmulatorHost: strings.TrimSpace(tt.emulator), ProjectID: strings.TrimSpace(tt.project), HTTPAddr: tt.wantAddr}
+
 			if err != nil || cfg != want {
 				t.Fatalf("Load() = %+v, %v, want %+v", cfg, err, want)
 			}

@@ -29,30 +29,37 @@ func main() {
 
 func run(ctx context.Context) (err error) {
 	cfg, err := config.Load()
+
 	if err != nil {
 		return err
 	}
 
 	client, err := datastore.NewClient(ctx, cfg.EmulatorHost, cfg.ProjectID)
+
 	if err != nil {
 		return fmt.Errorf("create Datastore emulator client: %w", err)
 	}
+
 	defer func() {
 		err = errors.Join(err, client.Close())
 	}()
 
 	listener, err := net.Listen("tcp", cfg.HTTPAddr)
+
 	if err != nil {
 		return fmt.Errorf("listen for HTTP requests: %w", err)
 	}
+
 	server := &http.Server{
 		Handler:           api.NewHandler(cfg.HTTPAddr, client.CheckConnection),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
+
 	log.Printf("Listening on %s", listener.Addr())
 
 	served := make(chan error, 1)
+
 	go func() {
 		served <- server.Serve(listener)
 	}()
@@ -60,6 +67,7 @@ func run(ctx context.Context) (err error) {
 	select {
 	case err := <-served:
 		return err
+
 	case <-ctx.Done():
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -67,6 +75,7 @@ func run(ctx context.Context) (err error) {
 		if err := server.Shutdown(shutdownCtx); err != nil {
 			return errors.Join(err, server.Close())
 		}
+
 		return nil
 	}
 }

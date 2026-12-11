@@ -10,6 +10,7 @@ import (
 // Run against a dedicated Firestore emulator in Datastore mode.
 func TestEmulatorConnection(t *testing.T) {
 	host := os.Getenv("TEST_DATASTORE_EMULATOR_HOST")
+
 	if host == "" {
 		t.Skip("set TEST_DATASTORE_EMULATOR_HOST to run the emulator integration test")
 	}
@@ -23,9 +24,11 @@ func TestEmulatorConnection(t *testing.T) {
 	defer cancel()
 
 	client, err := NewClient(ctx, host, "datastore-console-test")
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	t.Cleanup(func() {
 		if err := client.Close(); err != nil {
 			t.Error(err)

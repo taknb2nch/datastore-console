@@ -17,23 +17,28 @@ func TestStatus(t *testing.T) {
 			if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) > statusTimeout {
 				t.Fatal("expected bounded connection check")
 			}
+
 			return probeErr
 		})
 
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest("GET", "http://127.0.0.1:8080/api/status", nil))
+
 		if response.Code != http.StatusOK || response.Header().Get("Content-Type") != "application/json" ||
 			response.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("unexpected status response: %d %v", response.Code, response.Header())
 		}
 
 		var result Status
+
 		if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 			t.Fatal(err)
 		}
+
 		if result.Connected != (probeErr == nil) {
 			t.Fatalf("connected = %v for probe error %v", result.Connected, probeErr)
 		}
+
 		if probeErr != nil && (result.Message == nil || !strings.Contains(*result.Message, probeErr.Error())) {
 			t.Fatalf("missing probe error in %s", response.Body.String())
 		}
@@ -68,23 +73,27 @@ func TestRequestAuthority(t *testing.T) {
 				if tt.want != 200 {
 					t.Fatal("invalid request reached the emulator probe")
 				}
+
 				return nil
 			})
 
 			request := httptest.NewRequest("GET", "/api/status", nil)
 			request.Host = tt.host
+
 			for _, origin := range tt.origins {
 				request.Header.Add("Origin", origin)
 			}
 
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
+
 			if response.Code != tt.want {
 				t.Fatalf("status = %d, want %d", response.Code, tt.want)
 			}
 
 			if tt.want == http.StatusBadRequest {
 				var body Error
+
 				if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil ||
 					body.Error.Code != INVALIDARGUMENT || body.Error.Message == "" {
 					t.Fatalf("unexpected error response: %s", response.Body.String())
@@ -97,8 +106,10 @@ func TestRequestAuthority(t *testing.T) {
 func TestRoutingErrors(t *testing.T) {
 	handler := NewHandler("127.0.0.1:8080", func(context.Context) error {
 		t.Fatal("routing error reached the emulator probe")
+
 		return nil
 	})
+
 	tests := []struct {
 		method, path string
 		status       int
@@ -112,11 +123,13 @@ func TestRoutingErrors(t *testing.T) {
 	for _, tt := range tests {
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest(tt.method, "http://127.0.0.1:8080"+tt.path, nil))
+
 		if response.Code != tt.status || response.Header().Get("Allow") != tt.allow {
 			t.Fatalf("%s %s: unexpected status or Allow: %d %v", tt.method, tt.path, response.Code, response.Header())
 		}
 
 		var body Error
+
 		if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil || body.Error.Code != tt.code {
 			t.Fatalf("%s %s: unexpected body %s", tt.method, tt.path, response.Body.String())
 		}
