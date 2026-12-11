@@ -115,6 +115,22 @@ func TestEmulatorEdit(t *testing.T) {
 		}
 	}
 
+	// A different value outside the mask makes a full-entity replacement observable.
+	payload := append(datastore.PropertyList(nil), initial...)
+	payload[0].Value = "masked update"
+
+	if err := client.UpdateEntity(ctx, key, payload, []string{"label"}); err != nil {
+		t.Fatal(err)
+	}
+
+	prior["label"] = Property{Name: "label", Type: PropertyTypeString, Value: "masked update", Editable: true}
+
+	for _, property := range read("GET", "").Properties {
+		if !reflect.DeepEqual(property, prior[property.Name]) {
+			t.Errorf("masked update changed property %q: got %+v, want %+v", property.Name, property, prior[property.Name])
+		}
+	}
+
 	res := entityRequest(handler, "PATCH", target, "application/json", `{"changes":[{"name":"label","value":false}]}`)
 
 	if res.Code != 400 || !strings.Contains(res.Body.String(), "Expected a String") {

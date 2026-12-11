@@ -30,3 +30,11 @@ test('sorting toggles direction, while refresh and page-size changes preserve th
   assert.deepEqual(refreshed.sort, descending.sort);
   assert.equal(refreshed.request, descending.request + 1);
 });
+
+test('reset requests a fresh result when the list is already on its first page', () => {
+  const first = initialListState();
+  const refreshed = updateList(first, { type: 'reset' });
+
+  assert.deepEqual(refreshed.cursors, first.cursors);
+  assert.equal(refreshed.request, first.request + 1);
+});

@@ -178,6 +178,9 @@ func TestEditedValuePrecision(t *testing.T) {
 		{time.Time{}, `"2026-01-01T01:00:00.123456789+01:00"`, nil},
 		{time.Time{}, `"2026-01-01T01:00:00.1234567890Z"`, nil},
 		{time.Time{}, `"2026-01-01T01:00:00+24:00"`, nil},
+		{time.Time{}, `"0001-01-01T00:00:00Z"`, time.Time{}},
+		{time.Time{}, `"0001-01-01T00:00:00+01:00"`, nil},
+		{time.Time{}, `"9999-12-31T23:59:59-01:00"`, nil},
 	} {
 		got, err := editedValue(datastore.Property{Value: test.old}, json.RawMessage(test.raw))
 
@@ -252,5 +255,33 @@ func TestPatchEntityRejectsMetadataKind(t *testing.T) {
 
 	if res.Code != 400 {
 		t.Fatalf("PATCH for metadata returned %d: %s", res.Code, res.Body)
+	}
+}
+
+func TestEditedStringSize(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		value   string
+		noIndex bool
+		valid   bool
+	}{
+		{"indexed limit in bytes", strings.Repeat("界", 500), false, true},
+		{"indexed above limit", strings.Repeat("界", 500) + ".", false, false},
+		{"unindexed limit", strings.Repeat("x", 1_000_000), true, true},
+		{"unindexed above limit", strings.Repeat("x", 1_000_001), true, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			raw, err := json.Marshal(test.value)
+
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			value, err := editedValue(datastore.Property{Value: "", NoIndex: test.noIndex}, raw)
+
+			if (err == nil) != test.valid || (test.valid && value != test.value) {
+				t.Fatalf("unexpected result for a %d byte string: %v", len(test.value), err)
+			}
+		})
 	}
 }
