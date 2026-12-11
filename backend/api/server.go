@@ -29,6 +29,13 @@ func NewHandler(httpAddr string, checkConnection func(context.Context) error) ht
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, http.StatusOK, result)
 	})
+	mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Allow", "GET, HEAD")
+		writeError(w, http.StatusMethodNotAllowed, INVALIDARGUMENT, "Method not allowed.")
+	})
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, NOTFOUND, "API endpoint not found.")
+	})
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		scheme, defaultPort := "http", "80"
@@ -37,7 +44,7 @@ func NewHandler(httpAddr string, checkConnection func(context.Context) error) ht
 		}
 		host, port, ok := splitAuthority(r.Host, defaultPort)
 		if !ok || port != bindPort || !allowedHost(host, bindHost) {
-			writeInvalidArgument(w, "Invalid Host.")
+			writeError(w, http.StatusBadRequest, INVALIDARGUMENT, "Invalid Host.")
 			return
 		}
 
@@ -45,7 +52,7 @@ func NewHandler(httpAddr string, checkConnection func(context.Context) error) ht
 			authority, sameScheme := strings.CutPrefix(origins[0], scheme+"://")
 			originHost, originPort, valid := splitAuthority(authority, defaultPort)
 			if len(origins) != 1 || !sameScheme || !valid || originPort != port || !strings.EqualFold(originHost, host) {
-				writeInvalidArgument(w, "Invalid Origin.")
+				writeError(w, http.StatusBadRequest, INVALIDARGUMENT, "Invalid Origin.")
 				return
 			}
 		}
@@ -68,17 +75,17 @@ func splitAuthority(authority, defaultPort string) (host, port string, ok bool) 
 
 func allowedHost(host, bindHost string) bool {
 	bindIP := net.ParseIP(bindHost)
-	if bindHost != "" && !bindIP.IsUnspecified() {
+	if bindHost != "" && !strings.EqualFold(bindHost, "localhost") && !bindIP.IsLoopback() && !bindIP.IsUnspecified() {
 		return strings.EqualFold(host, bindHost)
 	}
 	return strings.EqualFold(host, "localhost") || net.ParseIP(host).IsLoopback()
 }
 
-func writeInvalidArgument(w http.ResponseWriter, message string) {
+func writeError(w http.ResponseWriter, status int, code ErrorErrorCode, message string) {
 	var body Error
-	body.Error.Code = INVALIDARGUMENT
+	body.Error.Code = code
 	body.Error.Message = message
-	writeJSON(w, http.StatusBadRequest, body)
+	writeJSON(w, status, body)
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

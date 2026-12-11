@@ -11,10 +11,15 @@ func TestLoad(t *testing.T) {
 	}{
 		{"default", "firestore:8081", "test-project", "", "127.0.0.1:8080", ""},
 		{"custom", "[::1]:8081", "test-project", "0.0.0.0:8080", "0.0.0.0:8080", ""},
+		{"wildcard", "firestore:8081", "test-project", ":8080", ":8080", ""},
+		{"surrounding spaces", " firestore:8081 ", " test-project ", " :8080 ", ":8080", ""},
 		{"missing emulator", "", "test-project", "", "", "DATASTORE_EMULATOR_HOST"},
 		{"missing project", "firestore:8081", " ", "", "", "DATASTORE_PROJECT_ID"},
 		{"auto project", "firestore:8081", "*detect-project-id*", "", "", "DATASTORE_PROJECT_ID"},
 		{"invalid emulator", "https://firestore:8081", "test-project", "", "", "DATASTORE_EMULATOR_HOST"},
+		{"missing emulator port", "firestore", "test-project", "", "", "DATASTORE_EMULATOR_HOST"},
+		{"zero port", "firestore:8081", "test-project", ":0", "", "HTTP_ADDR"},
+		{"leading zero", "firestore:8081", "test-project", ":08080", "", "HTTP_ADDR"},
 		{"invalid listen address", "firestore:8081", "test-project", ":65536", "", "HTTP_ADDR"},
 	}
 	for _, tt := range tests {
@@ -29,7 +34,7 @@ func TestLoad(t *testing.T) {
 				}
 				return
 			}
-			want := Config{EmulatorHost: tt.emulator, ProjectID: tt.project, HTTPAddr: tt.wantAddr}
+			want := Config{EmulatorHost: strings.TrimSpace(tt.emulator), ProjectID: strings.TrimSpace(tt.project), HTTPAddr: tt.wantAddr}
 			if err != nil || cfg != want {
 				t.Fatalf("Load() = %+v, %v, want %+v", cfg, err, want)
 			}
