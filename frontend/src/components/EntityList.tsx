@@ -113,7 +113,9 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
         </table>
         {page.state === 'loading' && <p className="notice" role="status">Loading entities…</p>}
         {page.state === 'error' && <p className="notice error" role="alert">{page.message}</p>}
-        {page.state === 'success' && entities.length === 0 && <p className="notice">No entities found.</p>}
+        {page.state === 'success' && entities.length === 0 && (
+          <p className="notice">{sort.name === '__key__' ? 'No entities found.' : 'No entities found for this sort.'}</p>
+        )}
       </div>
 
       <nav className="pagination" aria-label="Entity pages">

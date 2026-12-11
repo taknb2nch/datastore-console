@@ -54,7 +54,7 @@ func TestDevelopmentAddress(t *testing.T) {
 	t.Setenv("DATASTORE_PROJECT_ID", "datastore-console-test")
 	t.Setenv("HTTP_ADDR", "")
 
-	for _, addr := range []string{"127.0.0.1:5173", "[::1]:5173", "0.0.0.0:5173", "127.0.0.1:0"} {
+	for _, addr := range []string{"127.0.0.1:5173", "[::1]:5173", "0.0.0.0:5173", "localhost:5173", "127.0.0.1:0"} {
 		t.Run(addr, func(t *testing.T) {
 			t.Setenv("DEV_HTTP_ADDR", addr)
 			cfg, err := Load()

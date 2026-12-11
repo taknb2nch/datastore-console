@@ -6,7 +6,7 @@
     "typecheck": "tsc --noEmit",
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test --test-isolation=none test/*.test.ts"
+    "test": "node --test --experimental-test-isolation=none test/*.test.ts"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -19,5 +19,8 @@
     "typescript": "5.9.3",
     "vite": "8.4.2"
   },
-  "type": "module"
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  }
 }
