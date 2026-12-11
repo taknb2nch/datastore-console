@@ -1,0 +1,136 @@
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { patchEntity, readURL } from '../api/client';
+import type { components } from '../api/openapi.gen';
+import { useRead } from '../api/useRead';
+import { keyLabel, valueLabel } from './entityLabels';
+
+type Property = components['schemas']['Property'];
+type Draft = string | boolean;
+
+export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved }: {
+  namespace: string;
+  kind: string;
+  entityKey: string;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useId();
+  const saving = useRef(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string>();
+  const [drafts, setDrafts] = useState(new Map<string, Draft>());
+  const url = readURL('/entity', { namespace, kind, key: entityKey });
+  const result = useRead<'/entity'>(url, 0);
+
+  useEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+
+    return () => element.close();
+  }, []);
+
+  const properties = result.state === 'success' ? result.data.properties : [];
+  const changes = properties.flatMap(property => {
+    const value = drafts.get(property.name);
+
+    return value !== undefined && value !== property.value ? [{ name: property.name, value }] : [];
+  });
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (saving.current || changes.length === 0) {
+      return;
+    }
+
+    saving.current = true;
+    setPending(true);
+    setError(undefined);
+
+    try {
+      await patchEntity(url, { changes });
+      onSaved();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Could not save the entity.');
+    } finally {
+      saving.current = false;
+      setPending(false);
+    }
+  }
+
+  function propertyValue(property: Property) {
+    const value = drafts.get(property.name) ?? property.value;
+
+    function edit(input: Draft) {
+      setDrafts(current => new Map(current).set(property.name, input));
+    }
+
+    if (property.editable && property.type === 'Boolean' && typeof value === 'boolean') {
+      return (
+        <select aria-label={property.name} value={String(value)} onChange={event => edit(event.target.value === 'true')}>
+          <option value="true">true</option>
+          <option value="false">false</option>
+        </select>
+      );
+    }
+
+    if (property.editable && typeof value === 'string') {
+      if (property.type === 'String') {
+        return <textarea aria-label={property.name} value={value} rows={2} onChange={event => edit(event.target.value)} />;
+      }
+
+      return <input aria-label={property.name} value={value} onChange={event => edit(event.target.value)} />;
+    }
+
+    return <pre>{valueLabel(value)}</pre>;
+  }
+
+  return (
+    <dialog ref={dialog} className="entity-details" aria-labelledby={title}
+      onCancel={event => {
+        event.preventDefault();
+
+        if (!saving.current) {
+          onClose();
+        }
+      }}>
+      <form onSubmit={save}>
+        <header>
+          <h2 id={title}>Entity details</h2>
+          {result.state === 'success' && <p className="key-cell">{keyLabel(result.data.keyPath)}</p>}
+        </header>
+        {result.state === 'loading' && <p role="status">Loading entity…</p>}
+        {result.state === 'error' && <p className="error" role="alert">{result.message}</p>}
+        {result.state === 'success' && properties.length === 0 && <p>No properties.</p>}
+        {properties.length > 0 && (
+          <fieldset disabled={pending} aria-label="Properties">
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr><th scope="col">Property</th><th scope="col">Type</th><th scope="col">Indexed</th><th scope="col">Value</th></tr>
+                </thead>
+                <tbody>
+                  {[...properties].sort((a, b) => a.name.localeCompare(b.name)).map(property => (
+                    <tr key={property.name}>
+                      <th scope="row"><span>{property.name}</span></th>
+                      <td>{property.type}</td>
+                      <td>{property.indexed ? 'Yes' : 'No'}</td>
+                      <td>{propertyValue(property)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </fieldset>
+        )}
+        {error && <p className="error" role="alert">{error}</p>}
+        <footer className="controls">
+          <button type="button" disabled={pending} onClick={onClose}>Cancel</button>
+          <button type="submit" disabled={pending || changes.length === 0}>Save</button>
+          {pending && <span role="status">Saving…</span>}
+        </footer>
+      </form>
+    </dialog>
+  );
+}

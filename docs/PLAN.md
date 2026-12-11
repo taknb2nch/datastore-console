@@ -181,6 +181,8 @@ Phase 2 レビューから Phase 5 への確認事項として、単一・選択
 
 Phase 3 レビューから Phase 6 への持ち越しとして、README の開発手順に Node.js の最低バージョンと、`make dev` が設定する `DEV_HTTP_ADDR` の用途・ループバック IP 制限を記載する。
 
+Phase 4 レビューから Phase 6 への持ち越しとして、String の複数行入力欄で値を編集すると、CRLF や CR が LF に正規化されることを README の編集手順に記載する。
+
 ## 8. テスト方針
 
 - Go 単体テスト: 設定検証、Key 復号・対象検証、型変換、int64 境界値、入力検証、Cursor、削除の途中失敗。
