@@ -96,8 +96,8 @@ tr[data-selected="true"] td { background: #eef5ff; }
   text-align: left;
   overflow-wrap: anywhere;
 }
-.entity-details {
-  width: fit-content;
+.modal {
+  background: white;
   max-width: calc(100% - 2rem);
   max-height: calc(100% - 2rem);
   color: inherit;
@@ -105,7 +105,8 @@ tr[data-selected="true"] td { background: #eef5ff; }
   border: 1px solid var(--border);
   border-radius: 8px;
 }
-.entity-details::backdrop { background: rgb(22 38 58 / 55%); }
+.modal::backdrop { background: rgb(22 38 58 / 55%); }
+.entity-details { width: fit-content; }
 .entity-details form { display: grid; gap: 1rem; }
 .entity-details .key-cell { margin-top: .4rem; overflow-wrap: anywhere; }
 .entity-details fieldset { margin: 0; min-width: 0; padding: 0; border: 0; }
@@ -133,8 +134,52 @@ tr[data-selected="true"] td { background: #eef5ff; }
 }
 .entity-details textarea { resize: vertical; }
 .entity-details pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.entity-details footer { justify-content: flex-end; }
+.modal footer { justify-content: flex-end; }
 
 @media (max-width: 680px) {
   .entity-details :is(th, td) { padding-inline: .4rem; }
+}
+
+.delete-confirmation {
+  width: 28rem;
+  overflow-wrap: anywhere;
+}
+
+.delete-confirmation[open] {
+  display: grid;
+  gap: 1rem;
+}
+
+.delete-confirmation header p {
+  margin-top: .4rem;
+  color: var(--muted);
+}
+
+.delete-target {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .55rem 1rem;
+  margin: 0;
+  padding: .75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #f5f7fa;
+}
+
+.delete-target dt { color: var(--muted); }
+.delete-target dd { margin: 0; font-weight: 600; white-space: pre-wrap; }
+
+button.danger:not(:disabled) {
+  color: #a12626;
+}
+
+.delete-confirmation button.danger:enabled {
+  border-color: #a12626;
+  background: #a12626;
+  color: white;
+}
+
+.delete-confirmation button.danger:enabled:hover {
+  border-color: #861e1e;
+  background: #861e1e;
 }

@@ -10,11 +10,12 @@ export function App() {
   const [limit, setLimit] = useState<PageSize>(50);
   const [namespace, setNamespace] = useState('');
   const [kind, setKind] = useState('');
+  const [deleteError, setDeleteError] = useState<string>();
   const status = useRead<'/status'>(readURL('/status'), revision);
   const namespaces = useRead<'/namespaces'>(readURL('/namespaces'), revision);
   const namespaceAvailable = namespaces.state === 'success' && namespaces.data.namespaces.includes(namespace);
   const kinds = useRead<'/kinds'>(namespaceAvailable ? readURL('/kinds', { namespace }) : null, revision + namespaceRevision);
-  const kindAvailable = kinds.state === 'success' && kinds.data.kinds.includes(kind);
+  const showEntities = kind !== '' && namespaceAvailable;
 
   if (namespaces.state === 'success' && !namespaceAvailable && namespace !== '') {
     setNamespace('');
@@ -22,7 +23,7 @@ export function App() {
     setKind('');
   }
 
-  if (kinds.state === 'success' && !kindAvailable && kind !== '') {
+  if (kind !== '' && kinds.state === 'success' && !kinds.data.kinds.includes(kind)) {
     setKind('');
   }
 
@@ -31,21 +32,31 @@ export function App() {
   const statusMessage = status.state === 'error' ? status.message
     : status.state === 'success' && !connected ? status.data.message : undefined;
 
+  function refreshAfterDelete(error?: string) {
+    setDeleteError(error);
+    setNamespaceRevision(current => current + 1);
+  }
+
   return (
     <>
       <header className="app-header">
         <h1>Datastore Console</h1>
         <div className="controls">
           <span className="connection" data-connected={connected} role="status">{statusLabel}</span>
-          <button type="button" onClick={() => setRevision(current => current + 1)}>Refresh all</button>
+          <button type="button" onClick={() => {
+            setDeleteError(undefined);
+            setRevision(current => current + 1);
+          }}>Refresh all</button>
         </div>
       </header>
       {statusMessage && <p className="connection-error error" role="alert">{statusMessage}</p>}
+      {deleteError && <p className="connection-error error" role="alert">{deleteError}</p>}
       <main>
         <aside aria-label="Namespace and Kinds">
           <div className="namespace">
             <label htmlFor="namespace">Namespace</label>
             <select id="namespace" value={namespace} disabled={namespaces.state !== 'success'} onChange={event => {
+              setDeleteError(undefined);
               setNamespace(event.target.value);
               setNamespaceRevision(current => current + 1);
               setKind('');
@@ -64,21 +75,25 @@ export function App() {
             <ul className="kind-list">
               {kinds.data.kinds.map(name => (
                 <li key={name}>
-                  <button type="button" aria-pressed={name === kind} onClick={() => setKind(name)}>{name}</button>
+                  <button type="button" aria-pressed={name === kind} onClick={() => {
+                    setDeleteError(undefined);
+                    setKind(name);
+                  }}>{name}</button>
                 </li>
               ))}
             </ul>
           ))}
         </aside>
         {kind && (
-          <div hidden={!kindAvailable}>
+          <div hidden={!showEntities}>
             <EntityList key={JSON.stringify([namespace, kind])} namespace={namespace} kind={kind}
-              limit={limit} onLimitChange={setLimit} revision={revision} ready={kindAvailable} />
+              limit={limit} onLimitChange={setLimit} revision={revision} ready={showEntities} checkingKind={kinds.state === 'loading'}
+              onDeleted={refreshAfterDelete} />
           </div>
         )}
-        {!kindAvailable && (
+        {!showEntities && (
           <p className="empty-panel">
-            {kind && (namespaces.state === 'loading' || (namespaceAvailable && kinds.state === 'loading')) ? 'Refreshing list…'
+            {kind && namespaces.state === 'loading' ? 'Refreshing list…'
               : kind ? 'Entity list unavailable.' : 'Select a kind to view its entities.'}
           </p>
         )}
