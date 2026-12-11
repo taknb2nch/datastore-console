@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
-TEST_EMULATOR_IMAGE ?= gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:34b10d26e896ca92e48dca29a25aeece7ed6bc8b6a01da3b78978353e17af849
+TEST_EMULATOR_IMAGE ?= gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
 
 .PHONY: generate test test-emulator test-emulator-host review
 
