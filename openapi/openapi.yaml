@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   title: Datastore Console API
   version: 0.1.0
-  description: docs/SPEC.md と docs/PLAN.md に基づくローカルエミュレータ専用 API。openapi/openapi.yaml を API 契約の正とし、Go と TypeScript のコード生成に使用する。
+  description: docs/SPEC.md と docs/PLAN.md に基づくローカルエミュレータ専用 API。openapi/openapi.yaml を API 契約の正とし、Go と TypeScript のコード生成に使用する。Host と Origin を検証し、CORS は有効化しない。JSON 本文を受ける操作は application/json の Content-Type を要求する。これらの検証に失敗した場合は 400 を返す。
 servers:
 - url: /api
 paths:
@@ -315,7 +315,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/PatchRequest'
-      description: 既存の型・インデックス設定を維持する。未変更 Property は保持する。型変更・追加・削除は不可。
+      description: 保存処理で取得した既存 Property の型に値が適合することを検証する。Property 名・型・インデックス設定と未変更の値を維持する。追加・削除や編集開始時からの変更検出は行わない。
     delete:
       operationId: deleteEntity
       summary: 単一削除
@@ -324,44 +324,40 @@ paths:
       - $ref: '#/components/parameters/Kind'
       - $ref: '#/components/parameters/Key'
       responses:
-        '200':
-          description: 成功。
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DeleteResult'
+        '204':
+          description: 削除成功。レスポンス本文なし。
         '400':
-          description: 入力不正。削除済みと確認できた件数を deletedCount に含める。
+          description: 入力不正。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
-          description: 対象なし。削除済みと確認できた件数を deletedCount に含める。
+          description: 対象なし。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: 競合。削除済みと確認できた件数を deletedCount に含める。
+          description: 競合。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '500':
-          description: 内部エラー。削除済みと確認できた件数を deletedCount に含める。
+          description: 内部エラー。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '503':
-          description: エミュレータ障害。削除済みと確認できた件数を deletedCount に含める。
+          description: エミュレータ障害。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '504':
-          description: タイムアウト。削除済みと確認できた件数を deletedCount に含める。
+          description: タイムアウト。
           content:
             application/json:
               schema:
@@ -374,44 +370,40 @@ paths:
       - $ref: '#/components/parameters/Namespace'
       - $ref: '#/components/parameters/Kind'
       responses:
-        '200':
-          description: 成功。
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DeleteResult'
+        '204':
+          description: 削除成功。レスポンス本文なし。
         '400':
-          description: 入力不正。削除済みと確認できた件数を deletedCount に含める。
+          description: 入力不正。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
-          description: 対象なし。削除済みと確認できた件数を deletedCount に含める。
+          description: 対象なし。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: 競合。削除済みと確認できた件数を deletedCount に含める。
+          description: 競合。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '500':
-          description: 内部エラー。削除済みと確認できた件数を deletedCount に含める。
+          description: 内部エラー。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '503':
-          description: エミュレータ障害。削除済みと確認できた件数を deletedCount に含める。
+          description: エミュレータ障害。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '504':
-          description: タイムアウト。削除済みと確認できた件数を deletedCount に含める。
+          description: タイムアウト。
           content:
             application/json:
               schema:
@@ -426,53 +418,52 @@ paths:
     post:
       operationId: deleteAllEntities
       summary: 全件削除
-      parameters:
-      - $ref: '#/components/parameters/Namespace'
-      - $ref: '#/components/parameters/Kind'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteAllRequest'
       responses:
-        '200':
-          description: 成功。
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DeleteResult'
+        '204':
+          description: 削除成功。レスポンス本文なし。
         '400':
-          description: 入力不正。削除済みと確認できた件数を deletedCount に含める。
+          description: 入力不正。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
-          description: 対象なし。削除済みと確認できた件数を deletedCount に含める。
+          description: 対象なし。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: 競合。削除済みと確認できた件数を deletedCount に含める。
+          description: 競合。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '500':
-          description: 内部エラー。削除済みと確認できた件数を deletedCount に含める。
+          description: 内部エラー。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '503':
-          description: エミュレータ障害。削除済みと確認できた件数を deletedCount に含める。
+          description: エミュレータ障害。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '504':
-          description: タイムアウト。削除済みと確認できた件数を deletedCount に含める。
+          description: タイムアウト。
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-      description: 指定 Namespace・Kind の全 Entity を削除する。ページやソート条件に依存しない。非トランザクションの分割処理であり、途中失敗時のロールバックは行わない。
+      description: 指定 Namespace・Kind の全 Entity を削除する。ページやソート条件に依存しない。非トランザクションの分割処理であり、途中失敗時は処理を中断し、アプリケーションによる自動リトライやロールバックは行わない。
 components:
   parameters:
     Namespace:
@@ -682,15 +673,19 @@ components:
           type: array
           minItems: 1
           items: *id001
-    DeleteResult:
+    DeleteAllRequest:
       type: object
       additionalProperties: false
       required:
-      - deletedCount
+      - namespace
+      - kind
       properties:
-        deletedCount: &id003
-          type: integer
-          minimum: 0
+        namespace:
+          type: string
+          description: 空文字列はデフォルト Namespace。省略は不可。
+        kind:
+          type: string
+          minLength: 1
     Error:
       type: object
       additionalProperties: false
@@ -714,4 +709,3 @@ components:
               - TIMEOUT
               - INTERNAL_ERROR
             message: *id001
-        deletedCount: *id003
