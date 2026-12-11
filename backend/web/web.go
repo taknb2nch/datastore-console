@@ -12,6 +12,9 @@ func NewHandler(api http.Handler) http.Handler {
 			return
 		}
 
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
 		staticFiles.ServeHTTP(w, r)
 	})
 }

@@ -36,6 +36,12 @@ func TestDistributionHandler(t *testing.T) {
 		t.Fatalf("embedded script returned %d (%s)", script.Code, script.Header().Get("Content-Type"))
 	}
 
+	if index.Header().Get("Content-Security-Policy") != "frame-ancestors 'none'" ||
+		index.Header().Get("X-Frame-Options") != "DENY" ||
+		index.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("unexpected document headers: %v", index.Header())
+	}
+
 	missing := get("/missing.js")
 	api := get("/api/unknown")
 
