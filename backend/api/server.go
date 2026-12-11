@@ -12,7 +12,12 @@ import (
 const statusTimeout = 3 * time.Second
 
 func NewHandler(httpAddr string, store queryStore) http.Handler {
+	return NewDevelopmentHandler(httpAddr, "", store)
+}
+
+func NewDevelopmentHandler(httpAddr, devHTTPAddr string, store queryStore) http.Handler {
 	bindHost, bindPort, err := net.SplitHostPort(httpAddr)
+	devHost, devPort, _ := net.SplitHostPort(devHTTPAddr)
 
 	if err != nil {
 		panic(err)
@@ -63,7 +68,10 @@ func NewHandler(httpAddr string, store queryStore) http.Handler {
 
 		host, port, ok := splitAuthority(r.Host, defaultPort)
 
-		if !ok || port != bindPort || !allowedHost(host, bindHost) {
+		direct := port == bindPort && allowedHost(host, bindHost)
+		development := net.ParseIP(devHost).IsLoopback() && host == devHost && port == devPort
+
+		if !ok || (!direct && !development) {
 			writeError(w, http.StatusBadRequest, INVALIDARGUMENT, "Invalid Host.")
 			return
 		}

@@ -103,6 +103,42 @@ func TestRequestAuthority(t *testing.T) {
 	}
 }
 
+func TestDevelopmentRequestAuthority(t *testing.T) {
+	tests := []struct {
+		name, host, origin string
+		want               int
+	}{
+		{"Vite proxy", "127.0.0.1:5173", "http://127.0.0.1:5173", http.StatusOK},
+		{"direct API", "127.0.0.1:8080", "http://127.0.0.1:8080", http.StatusOK},
+		{"wrong development host", "localhost:5173", "http://localhost:5173", http.StatusBadRequest},
+		{"wrong development port", "127.0.0.1:5174", "http://127.0.0.1:5174", http.StatusBadRequest},
+		{"cross-origin through proxy", "127.0.0.1:5173", "http://127.0.0.1:8080", http.StatusBadRequest},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handler := NewDevelopmentHandler("127.0.0.1:8080", "127.0.0.1:5173", connectionProbe{
+				probe: func(context.Context) error {
+					if tt.want != http.StatusOK {
+						t.Fatal("invalid request reached the emulator probe")
+					}
+
+					return nil
+				},
+			})
+			request := httptest.NewRequest("GET", "/api/status", nil)
+			request.Host = tt.host
+			request.Header.Set("Origin", tt.origin)
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+
+			if response.Code != tt.want {
+				t.Fatalf("status = %d, want %d", response.Code, tt.want)
+			}
+		})
+	}
+}
+
 func TestRoutingErrors(t *testing.T) {
 	handler := NewHandler("127.0.0.1:8080", connectionProbe{probe: func(context.Context) error {
 		t.Fatal("routing error reached the emulator probe")

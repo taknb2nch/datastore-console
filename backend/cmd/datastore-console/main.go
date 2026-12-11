@@ -51,7 +51,7 @@ func run(ctx context.Context) (err error) {
 	}
 
 	server := &http.Server{
-		Handler:           api.NewHandler(cfg.HTTPAddr, client),
+		Handler:           api.NewDevelopmentHandler(cfg.HTTPAddr, cfg.DevHTTPAddr, client),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}

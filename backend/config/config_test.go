@@ -28,6 +28,7 @@ func TestLoad(t *testing.T) {
 			t.Setenv("DATASTORE_EMULATOR_HOST", tt.emulator)
 			t.Setenv("DATASTORE_PROJECT_ID", tt.project)
 			t.Setenv("HTTP_ADDR", tt.httpAddr)
+			t.Setenv("DEV_HTTP_ADDR", "")
 
 			cfg, err := Load()
 
@@ -43,6 +44,31 @@ func TestLoad(t *testing.T) {
 
 			if err != nil || cfg != want {
 				t.Fatalf("Load() = %+v, %v, want %+v", cfg, err, want)
+			}
+		})
+	}
+}
+
+func TestDevelopmentAddress(t *testing.T) {
+	t.Setenv("DATASTORE_EMULATOR_HOST", "127.0.0.1:18081")
+	t.Setenv("DATASTORE_PROJECT_ID", "datastore-console-test")
+	t.Setenv("HTTP_ADDR", "")
+
+	for _, addr := range []string{"127.0.0.1:5173", "[::1]:5173", "0.0.0.0:5173", "127.0.0.1:0"} {
+		t.Run(addr, func(t *testing.T) {
+			t.Setenv("DEV_HTTP_ADDR", addr)
+			cfg, err := Load()
+
+			if addr == "127.0.0.1:5173" || addr == "[::1]:5173" {
+				if err != nil || cfg.DevHTTPAddr != addr {
+					t.Fatalf("development address = %q, error = %v", cfg.DevHTTPAddr, err)
+				}
+
+				return
+			}
+
+			if err == nil || !strings.Contains(err.Error(), "DEV_HTTP_ADDR") {
+				t.Fatalf("expected development address error, got %v", err)
 			}
 		})
 	}
