@@ -1,9 +1,9 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
-TEST_EMULATOR_IMAGE ?= gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+TEST_EMULATOR_IMAGE ?= gcr.io/google.com/cloudsdktool/google-cloud-cli@sha256:34b10d26e896ca92e48dca29a25aeece7ed6bc8b6a01da3b78978353e17af849
 
-.PHONY: generate test test-emulator review
+.PHONY: generate test test-emulator test-emulator-host review
 
 generate:
 	cd backend && go tool oapi-codegen -config ../openapi/oapi-codegen.yaml ../openapi/openapi.yaml
@@ -17,6 +17,10 @@ test:
 test-emulator:
 	docker run --rm --publish 127.0.0.1:18081:8081 $(TEST_EMULATOR_IMAGE) \
 		gcloud --project=datastore-console-test emulators firestore start --database-mode=datastore-mode --host-port=0.0.0.0:8081
+
+# Optional host launcher for the same integration tests.
+test-emulator-host:
+	gcloud --project=datastore-console-test emulators firestore start --database-mode=datastore-mode --host-port=127.0.0.1:18081
 
 review:
 	@head=$$(git rev-parse --verify HEAD); \
