@@ -34,7 +34,39 @@ export function patchEntity(url: ReadURL<'/entity'>, body: PatchRequest): Promis
   });
 }
 
+type DeleteRequest = paths['/entities/delete']['post']['requestBody']['content']['application/json'];
+type DeleteAllRequest = paths['/entities/delete-all']['post']['requestBody']['content']['application/json'];
+type DeleteQuery = NonNullable<paths['/entities/delete']['post']['parameters']['query']>;
+
+export async function deleteEntity(url: ReadURL<'/entity'>): Promise<void> {
+  await request(url, { method: 'DELETE' });
+}
+
+export function deleteSelectedEntities(query: DeleteQuery, body: DeleteRequest): Promise<void> {
+  const parameters = new URLSearchParams({ namespace: query.namespace ?? '', kind: query.kind });
+
+  return postDelete(`/api/entities/delete?${parameters}`, body);
+}
+
+export function deleteAllEntities(body: DeleteAllRequest): Promise<void> {
+  return postDelete('/api/entities/delete-all', body);
+}
+
+async function postDelete(url: string, body: DeleteRequest | DeleteAllRequest): Promise<void> {
+  await request(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
 async function requestJSON<T>(url: string, options: RequestInit): Promise<T> {
+  const response = await request(url, options);
+
+  return await response.json();
+}
+
+async function request(url: string, options: RequestInit): Promise<Response> {
   const response = await fetch(url, options);
 
   if (!response.ok) {
@@ -44,5 +76,5 @@ async function requestJSON<T>(url: string, options: RequestInit): Promise<T> {
     throw new Error(typeof message === 'string' ? message : `Request failed (HTTP ${response.status}).`);
   }
 
-  return await response.json();
+  return response;
 }

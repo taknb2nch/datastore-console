@@ -1,21 +1,26 @@
 import { useReducer, useState } from 'react';
-import { readURL } from '../api/client';
+import { deleteAllEntities, deleteEntity, deleteSelectedEntities, readURL } from '../api/client';
 import { useRead } from '../api/useRead';
+import { DeleteConfirmation, type Deletion } from './DeleteConfirmation';
 import { EntityDetails } from './EntityDetails';
 import { keyLabel, valueLabel } from './entityLabels';
 import { initialListState, updateList, type PageSize } from './entityListState';
 
-export function EntityList({ namespace, kind, limit, onLimitChange, revision, ready }: {
+export function EntityList({ namespace, kind, limit, onLimitChange, revision, ready, checkingKind, onDeleted }: {
   namespace: string;
   kind: string;
   limit: PageSize;
   onLimitChange: (limit: PageSize) => void;
   revision: number;
   ready: boolean;
+  checkingKind: boolean;
+  onDeleted: (error?: string) => void;
 }) {
   const [{ sort, cursors, selected, request }, dispatch] = useReducer(updateList, undefined, initialListState);
   const [lastRevision, setLastRevision] = useState(revision);
   const [detailKey, setDetailKey] = useState<string>();
+  const [deletion, setDeletion] = useState<Deletion>();
+  const canDelete = !checkingKind && !(kind.startsWith('__') && kind.endsWith('__'));
 
   if (lastRevision !== revision) {
     setLastRevision(revision);
@@ -31,6 +36,31 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
     ? [...new Set(entities.flatMap(entity => entity.properties.map(property => property.name)))].sort()
     : sort.name === '__key__' ? [] : [sort.name];
   const allSelected = entities.length > 0 && entities.every(entity => selected.has(entity.key));
+
+  async function confirmDelete(target: Deletion) {
+    let errorMessage: string | undefined;
+
+    try {
+      switch (target.type) {
+        case 'single':
+          await deleteEntity(readURL('/entity', { namespace, kind, key: target.key }));
+          break;
+        case 'selected':
+          await deleteSelectedEntities({ namespace, kind }, { keys: target.keys });
+          break;
+        case 'all':
+          await deleteAllEntities({ namespace, kind });
+          break;
+      }
+    } catch (error) {
+      errorMessage = error instanceof Error ? error.message : 'Could not delete entities.';
+    }
+
+    setDeletion(undefined);
+    setDetailKey(undefined);
+    dispatch({ type: 'reset' });
+    onDeleted(errorMessage);
+  }
 
   function header(name: string, label: string) {
     const active = sort.name === name;
@@ -62,6 +92,10 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
             <option value={100}>100</option>
           </select>
           <button type="button" onClick={() => dispatch({ type: 'reset' })}>Refresh entities</button>
+          <button type="button" className="danger" disabled={!canDelete || selected.size === 0}
+            onClick={() => setDeletion({ type: 'selected', keys: [...selected] })}>Delete Selected</button>
+          <button type="button" className="danger" disabled={!canDelete}
+            onClick={() => setDeletion({ type: 'all' })}>Delete All</button>
         </div>
       </div>
 
@@ -119,11 +153,16 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
       </nav>
       {detailKey !== undefined && (
         <EntityDetails namespace={namespace} kind={kind} entityKey={detailKey}
+          onDelete={canDelete ? label => setDeletion({ type: 'single', key: detailKey, label }) : undefined}
           onClose={() => setDetailKey(undefined)}
           onSaved={() => {
             setDetailKey(undefined);
             dispatch({ type: 'reset' });
           }} />
+      )}
+      {deletion && (
+        <DeleteConfirmation deletion={deletion} namespace={namespace} kind={kind}
+          onCancel={() => setDeletion(undefined)} onConfirm={() => confirmDelete(deletion)} />
       )}
     </section>
   );

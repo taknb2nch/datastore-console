@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { patchEntity, readURL } from '../src/api/client.ts';
+import { deleteAllEntities, deleteEntity, deleteSelectedEntities, patchEntity, readURL } from '../src/api/client.ts';
 
 test('list URLs preserve the default namespace and opaque cursor', () => {
   const url = new URL(readURL('/entities', {
@@ -38,4 +38,37 @@ test('save sends typed changes against the opaque entity key', async context => 
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ changes }),
   }]);
+});
+
+test('deletion sends scoped requests and accepts bodyless success', async context => {
+  const fetch = context.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 204 }));
+  const kind = 'Item & Type';
+  const key = 'id=+/&';
+  const singleURL = readURL('/entity', { namespace: '', kind, key });
+
+  await deleteEntity(singleURL);
+  await deleteSelectedEntities({ namespace: '', kind }, { keys: [key] });
+  await deleteAllEntities({ namespace: '', kind });
+
+  assert.deepEqual(fetch.mock.calls.map(call => call.arguments), [
+    [singleURL, { method: 'DELETE' }],
+    ['/api/entities/delete?namespace=&kind=Item+%26+Type', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keys: [key] }),
+    }],
+    ['/api/entities/delete-all', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ namespace: '', kind }),
+    }],
+  ]);
+});
+
+test('deletion preserves the API error message after a partial failure', async context => {
+  context.mock.method(globalThis, 'fetch', async () =>
+    Response.json({ error: { message: 'A batch could not be deleted.' } }, { status: 503 }),
+  );
+
+  await assert.rejects(deleteAllEntities({ namespace: '', kind: 'Item' }), /A batch could not be deleted/);
 });

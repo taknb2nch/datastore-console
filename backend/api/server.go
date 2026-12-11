@@ -3,6 +3,10 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
 	"net"
 	"net/http"
 	"strings"
@@ -10,10 +14,12 @@ import (
 )
 
 const statusTimeout = 3 * time.Second
+const maxJSONBytes = 8 << 20
 
 type consoleStore interface {
 	queryStore
 	entityStore
+	deleteStore
 }
 
 func NewHandler(httpAddr string, store consoleStore) http.Handler {
@@ -63,10 +69,22 @@ func NewDevelopmentHandler(httpAddr, devHTTPAddr string, store consoleStore) htt
 	details := entityDetails(store)
 	mux.HandleFunc("GET /api/entity", details)
 	mux.HandleFunc("PATCH /api/entity", details)
+	mux.HandleFunc("DELETE /api/entity", deleteEntity(store))
 	mux.HandleFunc("/api/entity", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Allow", "GET, HEAD, PATCH")
+		w.Header().Set("Allow", "GET, HEAD, PATCH, DELETE")
 		writeError(w, http.StatusMethodNotAllowed, INVALIDARGUMENT, "Method not allowed.")
 	})
+
+	for path, remove := range map[string]http.HandlerFunc{
+		"/api/entities/delete":     deleteSelectedEntities(store),
+		"/api/entities/delete-all": deleteAllEntities(store),
+	} {
+		mux.HandleFunc("POST "+path, remove)
+		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Allow", "POST")
+			writeError(w, http.StatusMethodNotAllowed, INVALIDARGUMENT, "Method not allowed.")
+		})
+	}
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, NOTFOUND, "API endpoint not found.")
@@ -128,6 +146,27 @@ func allowedHost(host, bindHost string) bool {
 	}
 
 	return strings.EqualFold(host, "localhost") || net.ParseIP(host).IsLoopback()
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, body any) error {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+
+	if len(r.Header.Values("Content-Type")) != 1 || err != nil || mediaType != "application/json" {
+		return errors.New("Content-Type must be application/json.")
+	}
+
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxJSONBytes))
+	decoder.DisallowUnknownFields()
+
+	if err := decoder.Decode(body); err != nil {
+		return fmt.Errorf("Invalid JSON body: %w", err)
+	}
+
+	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
+		return errors.New("Expected one JSON object.")
+	}
+
+	return nil
 }
 
 func writeError(w http.ResponseWriter, status int, code ErrorErrorCode, message string) {

@@ -5,19 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math"
-	"mime"
 	"net/http"
 	"regexp"
 	"strconv"
-	"strings"
 	"time"
 
 	"cloud.google.com/go/datastore"
 )
-
-const maxPatchBytes = 8 << 20
 
 type entityStore interface {
 	Get(context.Context, *datastore.Key, interface{}) error
@@ -36,9 +31,13 @@ func entityKey(raw string) (*datastore.Key, error) {
 		return nil, err
 	}
 
-	key, err := datastore.DecodeKey(params.Get("key"))
+	return scopedKey(params.Get("key"), params.Get("namespace"), params.Get("kind"))
+}
 
-	if err != nil || key == nil || key.Kind != params.Get("kind") || key.Namespace != params.Get("namespace") {
+func scopedKey(encoded, namespace, kind string) (*datastore.Key, error) {
+	key, err := datastore.DecodeKey(encoded)
+
+	if err != nil || key == nil || key.Kind != kind || key.Namespace != namespace {
 		return nil, errors.New("Key must match the requested Namespace and Kind.")
 	}
 
@@ -53,25 +52,16 @@ func entityKey(raw string) (*datastore.Key, error) {
 }
 
 func decodeChanges(w http.ResponseWriter, r *http.Request) ([]propertyChange, error) {
-	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-
-	if len(r.Header.Values("Content-Type")) != 1 || err != nil || mediaType != "application/json" {
-		return nil, errors.New("Content-Type must be application/json.")
-	}
-
 	var body struct {
 		Changes []propertyChange `json:"changes"`
 	}
 
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxPatchBytes))
-	decoder.DisallowUnknownFields()
-
-	if err := decoder.Decode(&body); err != nil {
-		return nil, fmt.Errorf("Invalid changes: %w", err)
+	if err := decodeJSON(w, r, &body); err != nil {
+		return nil, err
 	}
 
-	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF || len(body.Changes) == 0 {
-		return nil, errors.New("Expected one JSON object with at least one change.")
+	if len(body.Changes) == 0 {
+		return nil, errors.New("Expected at least one change.")
 	}
 
 	for _, change := range body.Changes {
@@ -95,7 +85,7 @@ func entityDetails(client entityStore) http.HandlerFunc {
 		var changes []propertyChange
 
 		if r.Method == http.MethodPatch {
-			if strings.HasPrefix(key.Kind, "__") && strings.HasSuffix(key.Kind, "__") {
+			if metadataKind(key.Kind) {
 				writeError(w, http.StatusBadRequest, INVALIDARGUMENT, "Metadata kinds are read-only.")
 				return
 			}

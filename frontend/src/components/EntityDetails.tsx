@@ -7,12 +7,13 @@ import { keyLabel, valueLabel } from './entityLabels';
 type Property = components['schemas']['Property'];
 type Draft = string | boolean;
 
-export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved }: {
+export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, onDelete }: {
   namespace: string;
   kind: string;
   entityKey: string;
   onClose: () => void;
   onSaved: () => void;
+  onDelete?: (label: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
@@ -127,6 +128,10 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved }: 
         {error && <p className="error" role="alert">{error}</p>}
         <footer className="controls">
           <button type="button" disabled={pending} onClick={onClose}>Cancel</button>
+          {onDelete && result.state === 'success' && (
+            <button type="button" className="danger" disabled={pending}
+              onClick={() => onDelete(keyLabel(result.data.keyPath))}>Delete</button>
+          )}
           <button type="submit" disabled={pending || changes.length === 0}>Save</button>
           {pending && <span role="status">Saving…</span>}
         </footer>

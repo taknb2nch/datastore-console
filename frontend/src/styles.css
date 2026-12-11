@@ -138,3 +138,16 @@ tr[data-selected="true"] td { background: #eef5ff; }
 @media (max-width: 680px) {
   .entity-details :is(th, td) { padding-inline: .4rem; }
 }
+
+.delete-confirmation {
+  max-width: min(32rem, calc(100% - 2rem));
+  overflow-wrap: anywhere;
+}
+
+.delete-confirmation::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+button.danger:not(:disabled) {
+  color: #a12626;
+}
