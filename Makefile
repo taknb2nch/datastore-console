@@ -1,6 +1,8 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
+TEST_EMULATOR_IMAGE ?= gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+
 .PHONY: generate test test-emulator review
 
 generate:
@@ -13,7 +15,8 @@ test:
 
 # In-memory test instance. Run make test with TEST_DATASTORE_EMULATOR_HOST=127.0.0.1:18081.
 test-emulator:
-	gcloud --project=datastore-console-test emulators firestore start --database-mode=datastore-mode --host-port=127.0.0.1:18081
+	docker run --rm --publish 127.0.0.1:18081:8081 $(TEST_EMULATOR_IMAGE) \
+		gcloud --project=datastore-console-test emulators firestore start --database-mode=datastore-mode --host-port=0.0.0.0:8081
 
 review:
 	@head=$$(git rev-parse --verify HEAD); \
