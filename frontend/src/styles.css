@@ -97,7 +97,8 @@ tr[data-selected="true"] td { background: #eef5ff; }
   overflow-wrap: anywhere;
 }
 .entity-details {
-  width: min(50rem, calc(100% - 2rem));
+  width: fit-content;
+  max-width: calc(100% - 2rem);
   max-height: calc(100% - 2rem);
   color: inherit;
   padding: 1.25rem;
@@ -108,11 +109,22 @@ tr[data-selected="true"] td { background: #eef5ff; }
 .entity-details form { display: grid; gap: 1rem; }
 .entity-details .key-cell { margin-top: .4rem; overflow-wrap: anywhere; }
 .entity-details fieldset { margin: 0; min-width: 0; padding: 0; border: 0; }
-.entity-details th[scope="row"] { max-width: 12rem; white-space: normal; overflow-wrap: anywhere; }
-.entity-details td:last-child { width: 100%; }
+.entity-details th[scope="row"] span {
+  display: block;
+  max-width: min(20rem, 32vw);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.entity-details :is(th, td):is(:nth-child(2), :nth-child(3)) {
+  width: 1%;
+  white-space: nowrap;
+}
+.entity-details td:last-child {
+  min-width: clamp(11rem, 40vw, 21rem);
+  max-width: 36rem;
+}
+.entity-details :is(input, textarea, select) { width: 100%; }
 .entity-details input, .entity-details textarea {
-  width: 100%;
-  min-width: 9rem;
   font: inherit;
   color: inherit;
   border: 1px solid var(--border);
@@ -122,3 +134,7 @@ tr[data-selected="true"] td { background: #eef5ff; }
 .entity-details textarea { resize: vertical; }
 .entity-details pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .entity-details footer { justify-content: flex-end; }
+
+@media (max-width: 680px) {
+  .entity-details :is(th, td) { padding-inline: .4rem; }
+}

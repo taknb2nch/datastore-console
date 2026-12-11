@@ -113,7 +113,7 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved }: 
                 <tbody>
                   {[...properties].sort((a, b) => a.name.localeCompare(b.name)).map(property => (
                     <tr key={property.name}>
-                      <th scope="row">{property.name}</th>
+                      <th scope="row"><span>{property.name}</span></th>
                       <td>{property.type}</td>
                       <td>{property.indexed ? 'Yes' : 'No'}</td>
                       <td>{propertyValue(property)}</td>
