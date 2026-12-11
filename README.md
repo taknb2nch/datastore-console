@@ -12,12 +12,13 @@ docker compose up --build -d
 
 Open <http://127.0.0.1:8080>. If the emulator is still starting or restoring data, wait for it to start and use **Refresh** in the console.
 
-Compose uses these defaults when a variable is unset or empty. To customize them, copy `.env.example` to `.env` and edit the values. Variables exported in your shell take precedence over `.env`.
+Compose uses these defaults for unset variables. Empty values use the defaults for all settings except `DATASTORE_PERSISTENCE`. To customize them, copy `.env.example` to `.env` and edit the values. Variables exported in your shell take precedence over `.env`.
 
 | Environment variable | Default | Description |
 | --- | --- | --- |
 | `DATASTORE_PROJECT_ID` | `datastore-console-local` | Project ID shared by the emulator, console, and host applications. |
 | `DATASTORE_DATA_DIR` | `./data` | Host directory for emulator data. Relative paths are resolved from the Compose file's directory. |
+| `DATASTORE_PERSISTENCE` | `true` | Enables persistence with `true` or runs in memory with `false`. The emulator rejects other values, including an empty value. |
 | `FIRESTORE_PORT` | `8081` | Host port for the emulator on `127.0.0.1`. |
 | `CONSOLE_PORT` | `8080` | Host port for the console on `127.0.0.1`. |
 
@@ -36,7 +37,9 @@ If you changed the published emulator port, use `127.0.0.1:<FIRESTORE_PORT>`. Th
 
 ### Emulator data
 
-The emulator writes its export to `<DATASTORE_DATA_DIR>/<DATASTORE_PROJECT_ID>/datastore-emulator-export/` on a graceful stop. The next start imports that export if present. A project without an export starts empty. Both `.env` and the export directory are ignored by Git.
+With persistence enabled, the emulator writes its export to `<DATASTORE_DATA_DIR>/<DATASTORE_PROJECT_ID>/datastore-emulator-export/` on a graceful stop. The next start imports that export if present. A project without an export starts empty. Both `.env` and the export directory are ignored by Git.
+
+To switch to in-memory operation, run `docker compose down`, set `DATASTORE_PERSISTENCE=false` in `.env`, then run `docker compose up -d`. Each start in this mode begins with an empty emulator and changes are discarded on stop. Saved exports are left untouched. Stop the services, set `DATASTORE_PERSISTENCE=true`, and start them again to restore the previous export for the configured project and data directory.
 
 During operation the emulator holds changes in memory. A forced kill, host crash, or shutdown that exceeds the two-minute grace period can lose changes or leave an incomplete export. If startup fails to import an export, recover it from a known good copy or move the failed export aside to start empty. Use one emulator at a time for a given project and data directory. Back up the export after a successful stop when you need to keep a copy.
 

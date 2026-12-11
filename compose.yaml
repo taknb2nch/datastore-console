@@ -3,6 +3,7 @@ services:
     image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
     environment:
       DATASTORE_PROJECT_ID: ${DATASTORE_PROJECT_ID:-datastore-console-local}
+      DATASTORE_PERSISTENCE: "${DATASTORE_PERSISTENCE-true}"
     entrypoint:
       - /bin/sh
       - -ec
@@ -14,13 +15,24 @@ services:
             ;;
         esac
 
-        export_dir="/data/$$DATASTORE_PROJECT_ID/datastore-emulator-export"
-        mkdir -p "$$export_dir"
-        set -- --export-on-exit="$$export_dir" --export-name=snapshot
+        set --
+        case "$$DATASTORE_PERSISTENCE" in
+          true)
+            export_dir="/data/$$DATASTORE_PROJECT_ID/datastore-emulator-export"
+            mkdir -p "$$export_dir"
+            set -- --export-on-exit="$$export_dir" --export-name=snapshot
 
-        if [ -d "$$export_dir/snapshot" ]; then
-          set -- "$$@" --import-data="$$export_dir/snapshot/snapshot.overall_export_metadata"
-        fi
+            if [ -d "$$export_dir/snapshot" ]; then
+              set -- "$$@" --import-data="$$export_dir/snapshot/snapshot.overall_export_metadata"
+            fi
+            ;;
+          false)
+            ;;
+          *)
+            echo "DATASTORE_PERSISTENCE must be true or false." >&2
+            exit 1
+            ;;
+        esac
 
         # Let the emulator finish its export through its graceful shutdown endpoint.
         shutdown() {
