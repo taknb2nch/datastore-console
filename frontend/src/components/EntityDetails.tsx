@@ -88,7 +88,7 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, on
   }
 
   return (
-    <dialog ref={dialog} className="entity-details" aria-labelledby={title}
+    <dialog ref={dialog} className="modal entity-details" aria-labelledby={title}
       onCancel={event => {
         event.preventDefault();
 

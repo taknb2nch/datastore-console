@@ -17,6 +17,7 @@ export function DeleteConfirmation({ deletion, namespace, kind, onConfirm, onCan
   const [pending, setPending] = useState(false);
   const title = useId();
   const description = useId();
+  const target = useId();
   const action = deletion.type === 'all' ? 'Delete All' : deletion.type === 'selected' ? 'Delete Selected' : 'Delete';
 
   useEffect(() => {
@@ -43,22 +44,37 @@ export function DeleteConfirmation({ deletion, namespace, kind, onConfirm, onCan
   }
 
   return (
-    <dialog ref={dialog} className="delete-confirmation" aria-labelledby={title} aria-describedby={description}
+    <dialog ref={dialog} className="modal delete-confirmation" aria-labelledby={title} aria-describedby={`${description} ${target}`}
       onCancel={event => {
         event.preventDefault();
         cancel();
       }}>
-      <h2 id={title}>{action}</h2>
-      <p id={description}>
-        {deletion.type === 'all' ? <>Delete all entities in Kind <strong>{kind}</strong> and Namespace <strong>{namespace || '(default)'}</strong>?</>
-          : deletion.type === 'selected' ? <>Delete {deletion.keys.length} selected {deletion.keys.length === 1 ? 'entity' : 'entities'}?</>
-          : <>Delete entity <strong>{deletion.label}</strong>?</>}
-      </p>
-      <div className="controls">
+      <header>
+        <h2 id={title}>{action}</h2>
+        <p id={description}>This action cannot be undone.</p>
+      </header>
+      <dl id={target} className="delete-target">
+        <dt>Namespace</dt>
+        <dd>{namespace || '(default)'}</dd>
+        <dt>Kind</dt>
+        <dd>{kind}</dd>
+        {deletion.type === 'single' ? (
+          <>
+            <dt>Key</dt>
+            <dd className="key-cell">{deletion.label}</dd>
+          </>
+        ) : (
+          <>
+            <dt>Entities</dt>
+            <dd>{deletion.type === 'all' ? 'All entities' : `${deletion.keys.length} selected`}</dd>
+          </>
+        )}
+      </dl>
+      <footer className="controls">
+        {pending && <span role="status">Deleting…</span>}
         <button type="button" disabled={pending} autoFocus onClick={cancel}>Cancel</button>
         <button type="button" className="danger" disabled={pending} onClick={confirm}>{action}</button>
-        {pending && <span role="status">Deleting…</span>}
-      </div>
+      </footer>
     </dialog>
   );
 }
