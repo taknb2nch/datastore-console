@@ -4,13 +4,43 @@ A web console for browsing, editing, and deleting data in a local Firestore emul
 
 ## Run with Docker Compose
 
-With Docker and the Compose plugin installed, run:
+With Docker and the Compose plugin installed, start both services from the repository root.
 
 ```sh
-docker compose up --build
+docker compose up --build -d
 ```
 
-Open <http://127.0.0.1:8080>. Compose starts a fresh emulator in Datastore mode and connects the console to it at `firestore:8081`. The sample publishes only the console port on loopback and mounts no existing datastore. Emulator data is in memory and is lost when the emulator stops. If the console starts before the emulator is ready, use Refresh once the emulator has started. Stop and remove the sample containers with `docker compose down`.
+Open <http://127.0.0.1:8080>. If the emulator is still starting or restoring data, wait for it to start and use **Refresh** in the console.
+
+Compose uses these defaults when a variable is unset or empty. To customize them, copy `.env.example` to `.env` and edit the values. Variables exported in your shell take precedence over `.env`.
+
+| Environment variable | Default | Description |
+| --- | --- | --- |
+| `DATASTORE_PROJECT_ID` | `datastore-console-local` | Project ID shared by the emulator, console, and host applications. |
+| `DATASTORE_DATA_DIR` | `./data` | Host directory for emulator data. Relative paths are resolved from the Compose file's directory. |
+| `FIRESTORE_PORT` | `8081` | Host port for the emulator on `127.0.0.1`. |
+| `CONSOLE_PORT` | `8080` | Host port for the console on `127.0.0.1`. |
+
+Stop the services with `docker compose down` and wait for it to finish. To switch projects, stop the current services before changing `DATASTORE_PROJECT_ID` in `.env`, then run `docker compose up -d`. Each project has its own data. To change the ports, follow the same stop, edit, and start sequence using `FIRESTORE_PORT` and `CONSOLE_PORT`. Open the console at `http://127.0.0.1:<CONSOLE_PORT>`.
+
+### Connect a host application
+
+Set your Datastore client to use the published emulator address and the same project ID configured in Compose. With the defaults, run the application with these settings.
+
+```sh
+export DATASTORE_EMULATOR_HOST=127.0.0.1:8081
+export DATASTORE_PROJECT_ID=datastore-console-local
+```
+
+If you changed the published emulator port, use `127.0.0.1:<FIRESTORE_PORT>`. The console connects over the Compose network at `firestore:8081`.
+
+### Emulator data
+
+The emulator writes its export to `<DATASTORE_DATA_DIR>/<DATASTORE_PROJECT_ID>/datastore-emulator-export/` on a graceful stop. The next start imports that export if present. A project without an export starts empty. Both `.env` and the export directory are ignored by Git.
+
+During operation the emulator holds changes in memory. A forced kill, host crash, or shutdown that exceeds the two-minute grace period can lose changes or leave an incomplete export. If startup fails to import an export, recover it from a known good copy or move the failed export aside to start empty. Use one emulator at a time for a given project and data directory. Back up the export after a successful stop when you need to keep a copy.
+
+## Run only the console image
 
 To use only the console image with an existing emulator, build it with `make docker` or `docker build -t datastore-console:local .`. Set the endpoint and project ID to match that emulator. For example, if the emulator is reachable from the container at `host.docker.internal:8081`:
 

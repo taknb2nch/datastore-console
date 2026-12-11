@@ -5,3 +5,7 @@
 /backend/web/dist/
 
 /bin/datastore-console
+
+.env
+/data/
+datastore-emulator-export/
