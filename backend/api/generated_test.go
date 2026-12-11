@@ -33,6 +33,11 @@ func TestGeneratedJSONValues(t *testing.T) {
 	assertJSONRoundTrip(t, &Property{}, `{"editable":false,"indexed":false,"name":"empty","type":"Null","value":null}`)
 }
 
+func TestGeneratedDeleteAllRequest(t *testing.T) {
+	assertJSONRoundTrip(t, &DeleteAllEntitiesJSONRequestBody{}, `{"kind":"Child","namespace":""}`)
+	assertJSONRoundTrip(t, &DeleteAllEntitiesJSONRequestBody{}, `{"kind":"Child","namespace":"phase-zero"}`)
+}
+
 func assertJSONRoundTrip(t *testing.T, dst any, want string) {
 	t.Helper()
 	if err := json.Unmarshal([]byte(want), dst); err != nil {

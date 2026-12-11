@@ -185,14 +185,17 @@ type Change_Value struct {
 	union json.RawMessage
 }
 
+// DeleteAllRequest defines model for DeleteAllRequest.
+type DeleteAllRequest struct {
+	Kind string `json:"kind"`
+
+	// Namespace 空文字列はデフォルト Namespace。省略は不可。
+	Namespace string `json:"namespace"`
+}
+
 // DeleteRequest defines model for DeleteRequest.
 type DeleteRequest struct {
 	Keys []string `json:"keys"`
-}
-
-// DeleteResult defines model for DeleteResult.
-type DeleteResult struct {
-	DeletedCount int `json:"deletedCount"`
 }
 
 // Entity defines model for Entity.
@@ -211,8 +214,7 @@ type EntityPage struct {
 
 // Error defines model for Error.
 type Error struct {
-	DeletedCount *int `json:"deletedCount,omitempty"`
-	Error        struct {
+	Error struct {
 		Code    ErrorErrorCode `json:"code"`
 		Message string         `json:"message"`
 	} `json:"error"`
@@ -322,13 +324,6 @@ type DeleteSelectedEntitiesParams struct {
 	Kind      Kind       `form:"kind" json:"kind"`
 }
 
-// DeleteAllEntitiesParams defines parameters for DeleteAllEntities.
-type DeleteAllEntitiesParams struct {
-	// Namespace 空文字列はデフォルト Namespace。
-	Namespace *Namespace `form:"namespace,omitempty" json:"namespace,omitempty"`
-	Kind      Kind       `form:"kind" json:"kind"`
-}
-
 // DeleteEntityParams defines parameters for DeleteEntity.
 type DeleteEntityParams struct {
 	// Namespace 空文字列はデフォルト Namespace。
@@ -367,6 +362,9 @@ type ListKindsParams struct {
 
 // DeleteSelectedEntitiesJSONRequestBody defines body for DeleteSelectedEntities for application/json ContentType.
 type DeleteSelectedEntitiesJSONRequestBody = DeleteRequest
+
+// DeleteAllEntitiesJSONRequestBody defines body for DeleteAllEntities for application/json ContentType.
+type DeleteAllEntitiesJSONRequestBody = DeleteAllRequest
 
 // UpdateEntityJSONRequestBody defines body for UpdateEntity for application/json ContentType.
 type UpdateEntityJSONRequestBody = PatchRequest
@@ -531,7 +529,7 @@ type ServerInterface interface {
 	DeleteSelectedEntities(w http.ResponseWriter, r *http.Request, params DeleteSelectedEntitiesParams)
 	// DeleteAllEntities 全件削除
 	// (POST /entities/delete-all)
-	DeleteAllEntities(w http.ResponseWriter, r *http.Request, params DeleteAllEntitiesParams)
+	DeleteAllEntities(w http.ResponseWriter, r *http.Request)
 	// DeleteEntity 単一削除
 	// (DELETE /entity)
 	DeleteEntity(w http.ResponseWriter, r *http.Request, params DeleteEntityParams)
@@ -708,40 +706,8 @@ func (siw *ServerInterfaceWrapper) DeleteSelectedEntities(w http.ResponseWriter,
 // DeleteAllEntities operation middleware
 func (siw *ServerInterfaceWrapper) DeleteAllEntities(w http.ResponseWriter, r *http.Request) {
 
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeleteAllEntitiesParams
-
-	// ------------- Optional query parameter "namespace" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "namespace", r.URL.Query(), &params.Namespace, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "namespace"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "namespace", Err: err})
-		}
-		return
-	}
-
-	// ------------- Required query parameter "kind" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
-		}
-		return
-	}
-
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteAllEntities(w, r, params)
+		siw.Handler.DeleteAllEntities(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

@@ -98,7 +98,7 @@ export interface paths {
         head?: never;
         /**
          * 既存 Property の値変更
-         * @description 既存の型・インデックス設定を維持する。未変更 Property は保持する。型変更・追加・削除は不可。
+         * @description 保存処理で取得した既存 Property の型に値が適合することを検証する。Property 名・型・インデックス設定と未変更の値を維持する。追加・削除や編集開始時からの変更検出は行わない。
          */
         patch: operations["updateEntity"];
         trace?: never;
@@ -131,7 +131,7 @@ export interface paths {
         put?: never;
         /**
          * 全件削除
-         * @description 指定 Namespace・Kind の全 Entity を削除する。ページやソート条件に依存しない。非トランザクションの分割処理であり、途中失敗時のロールバックは行わない。
+         * @description 指定 Namespace・Kind の全 Entity を削除する。ページやソート条件に依存しない。非トランザクションの分割処理であり、途中失敗時は処理を中断し、アプリケーションによる自動リトライやロールバックは行わない。
          */
         post: operations["deleteAllEntities"];
         delete?: never;
@@ -190,8 +190,10 @@ export interface components {
         DeleteRequest: {
             keys: string[];
         };
-        DeleteResult: {
-            deletedCount: number;
+        DeleteAllRequest: {
+            /** @description 空文字列はデフォルト Namespace。省略は不可。 */
+            namespace: string;
+            kind: string;
         };
         Error: {
             error: {
@@ -199,7 +201,6 @@ export interface components {
                 code: "INVALID_ARGUMENT" | "NOT_FOUND" | "CONFLICT" | "EMULATOR_ERROR" | "TIMEOUT" | "INTERNAL_ERROR";
                 message: string;
             };
-            deletedCount?: number;
         };
     };
     responses: never;
@@ -626,16 +627,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 成功。 */
-            200: {
+            /** @description 削除成功。レスポンス本文なし。 */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["DeleteResult"];
-                };
+                content?: never;
             };
-            /** @description 入力不正。削除済みと確認できた件数を deletedCount に含める。 */
+            /** @description 入力不正。 */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -644,7 +643,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description 対象なし。削除済みと確認できた件数を deletedCount に含める。 */
+            /** @description 対象なし。 */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -653,7 +652,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description 競合。削除済みと確認できた件数を deletedCount に含める。 */
+            /** @description 競合。 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -662,7 +661,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description 内部エラー。削除済みと確認できた件数を deletedCount に含める。 */
+            /** @description 内部エラー。 */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -671,7 +670,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description エミュレータ障害。削除済みと確認できた件数を deletedCount に含める。 */
+            /** @description エミュレータ障害。 */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -680,7 +679,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description タイムアウト。削除済みと確認できた件数を deletedCount に含める。 */
+            /** @description タイムアウト。 */
             504: {
                 headers: {
                     [name: string]: unknown;
@@ -792,16 +791,14 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 成功。 */
-            200: {
+            /** @description 削除成功。レスポンス本文なし。 */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["DeleteResult"];
-                };
+                content?: never;
             };
-            /** @description 入力不正。削除済みと確認できた件数を deletedCount に含める。 */
+            /** @description 入力不正。 */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -810,7 +807,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description 対象なし。削除済みと確認できた件数を deletedCount に含める。 */
+            /** @description 対象なし。 */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -819,7 +816,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description 競合。削除済みと確認できた件数を deletedCount に含める。 */
+            /** @description 競合。 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -828,7 +825,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description 内部エラー。削除済みと確認できた件数を deletedCount に含める。 */
+            /** @description 内部エラー。 */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -837,7 +834,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description エミュレータ障害。削除済みと確認できた件数を deletedCount に含める。 */
+            /** @description エミュレータ障害。 */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -846,7 +843,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description タイムアウト。削除済みと確認できた件数を deletedCount に含める。 */
+            /** @description タイムアウト。 */
             504: {
                 headers: {
                     [name: string]: unknown;
@@ -859,27 +856,25 @@ export interface operations {
     };
     deleteAllEntities: {
         parameters: {
-            query: {
-                /** @description 空文字列はデフォルト Namespace。 */
-                namespace?: components["parameters"]["Namespace"];
-                kind: components["parameters"]["Kind"];
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteAllRequest"];
+            };
+        };
         responses: {
-            /** @description 成功。 */
-            200: {
+            /** @description 削除成功。レスポンス本文なし。 */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["DeleteResult"];
-                };
+                content?: never;
             };
-            /** @description 入力不正。削除済みと確認できた件数を deletedCount に含める。 */
+            /** @description 入力不正。 */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -888,7 +883,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description 対象なし。削除済みと確認できた件数を deletedCount に含める。 */
+            /** @description 対象なし。 */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -897,7 +892,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description 競合。削除済みと確認できた件数を deletedCount に含める。 */
+            /** @description 競合。 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -906,7 +901,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description 内部エラー。削除済みと確認できた件数を deletedCount に含める。 */
+            /** @description 内部エラー。 */
             500: {
                 headers: {
                     [name: string]: unknown;
@@ -915,7 +910,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description エミュレータ障害。削除済みと確認できた件数を deletedCount に含める。 */
+            /** @description エミュレータ障害。 */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -924,7 +919,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description タイムアウト。削除済みと確認できた件数を deletedCount に含める。 */
+            /** @description タイムアウト。 */
             504: {
                 headers: {
                     [name: string]: unknown;
