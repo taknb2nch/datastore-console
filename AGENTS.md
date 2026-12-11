@@ -19,9 +19,12 @@
 ## 3. OpenAPI とコード生成
 
 - `openapi/openapi.yaml` を API 契約の正とする。
-- `make generate` で `oapi-codegen` と `openapi-typescript` を使用し、それぞれ `backend/api/generated.go` と `frontend/src/api/generated.ts` を生成する。
+- `make generate` で `oapi-codegen` と `openapi-typescript` を使用し、それぞれ `backend/api/openapi.gen.go` と `frontend/src/api/openapi.gen.ts` を生成する。
 - 生成コードは Git 管理し、直接編集しない。HTTP ハンドラと TypeScript API クライアントは手動実装する。
 - 生成ツールのバージョンを固定する。API 定義を変更した場合は再生成し、ビルド・テストで整合性を確認する。
+- 自動生成されるGoファイルの命名は `*.gen.go` とする。
+- 自動生成されるTypeScriptファイルの命名は `*.gen.ts` とする。
+- 自動生成ファイルは直接編集せず、生成元の定義または生成設定を変更して再生成する。
 
 ## 4. 開発・ビルド
 

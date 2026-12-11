@@ -28,7 +28,7 @@
 │   ├── config/
 │   ├── datastore/
 │   ├── api/
-│   │   ├── generated.go
+│   │   ├── openapi.gen.go
 │   │   └── server.go
 │   └── web/
 │       └── dist/     # embed 用成果物（Git 管理外）
@@ -40,7 +40,7 @@
     ├── vite.config.ts
     ├── src/
     │   ├── api/
-    │   │   ├── generated.ts
+    │   │   ├── openapi.gen.ts
     │   │   └── client.ts
     │   ├── components/
     │   ├── App.tsx
@@ -88,8 +88,8 @@ Go 標準の `net/http` と `embed` を使用する。フロントエンドは R
 ### 4.1 OpenAPI とコード生成
 
 - `openapi/openapi.yaml` を API 契約の正とし、OpenAPI 3.1 を維持する。
-- `oapi-codegen` で Go の型と標準 HTTP サーバーのハンドラインターフェースを `backend/api/generated.go` に生成する。設定は `openapi/oapi-codegen.yaml` に置く。
-- `openapi-typescript` で TypeScript の型を `frontend/src/api/generated.ts` に生成する。
+- `oapi-codegen` で Go の型と標準 HTTP サーバーのハンドラインターフェースを `backend/api/openapi.gen.go` に生成する。設定は `openapi/oapi-codegen.yaml` に置く。
+- `openapi-typescript` で TypeScript の型を `frontend/src/api/openapi.gen.ts` に生成する。
 - HTTP ハンドラと TypeScript API クライアントは手動実装する。生成コードは Git 管理し、直接編集しない。
 - `make generate` で両方を再生成する。生成ツールのバージョンを固定し、OpenAPI 3.1 の対応状況、nullable、oneOf、任意 JSON 値の生成結果を Phase 0 で検証する。
 - API の変更は先に OpenAPI 定義を更新し、仕様変更を伴う場合は SPEC・PLAN も更新してコミットした後に実装する。

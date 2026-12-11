@@ -1,4 +1,4 @@
-import type { components, operations } from "./generated";
+import type { components, operations } from "./openapi.gen";
 
 type Schemas = components["schemas"];
 type DeleteAll = operations["deleteAllEntities"];
