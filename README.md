@@ -16,7 +16,7 @@ Compose uses these defaults for unset variables. Empty values use the defaults f
 
 | Environment variable | Default | Description |
 | --- | --- | --- |
-| `DATASTORE_PROJECT_ID` | `datastore-console-local` | Project ID shared by the emulator, console, and host applications. |
+| `DATASTORE_PROJECT_ID` | `datastore-console-local` | Project ID shared by the emulator, console, and host applications. Use lowercase letters, digits, and hyphens, starting with a letter or digit. |
 | `DATASTORE_DATA_DIR` | `./data` | Host directory for emulator data. Relative paths are resolved from the Compose file's directory. |
 | `DATASTORE_PERSISTENCE` | `true` | Enables persistence with `true` or runs in memory with `false`. The emulator rejects other values, including an empty value. |
 | `FIRESTORE_PORT` | `8081` | Host port for the emulator on `127.0.0.1`. |
@@ -29,8 +29,9 @@ Stop the services with `docker compose down` and wait for it to finish. To switc
 Set your Datastore client to use the published emulator address and the same project ID configured in Compose. With the defaults, run the application with these settings.
 
 ```sh
-export DATASTORE_EMULATOR_HOST=127.0.0.1:8081
-export DATASTORE_PROJECT_ID=datastore-console-local
+DATASTORE_EMULATOR_HOST=127.0.0.1:8081 \
+DATASTORE_PROJECT_ID=datastore-console-local \
+./your-application
 ```
 
 If you changed the published emulator port, use `127.0.0.1:<FIRESTORE_PORT>`. The console connects over the Compose network at `firestore:8081`.
@@ -87,7 +88,7 @@ Open <http://127.0.0.1:8080>.
 | --- | --- |
 | `DATASTORE_EMULATOR_HOST` | Required emulator endpoint as `host:port`, without a URL scheme. |
 | `DATASTORE_PROJECT_ID` | Required explicit project ID. Use the same ID as the emulator and the clients that write its data. |
-| `HTTP_ADDR` | HTTP listener. Defaults to `127.0.0.1:8080` directly and `0.0.0.0:8080` inside the image. Keep Docker port publishing on loopback and use the same host and container port, since the API validates the request Host. |
+| `HTTP_ADDR` | HTTP listener. Defaults to `127.0.0.1:8080` directly and `0.0.0.0:8080` inside the image. Keep Docker port publishing on loopback. For a different host port, set `DEV_HTTP_ADDR` to the published address and open the console at that loopback IP. |
 | `DEV_HTTP_ADDR` | Optional development setting. Allows requests through the Vite proxy using its browser-facing Host and Origin. It accepts a loopback IP and port only, for example `127.0.0.1:5173`. `make dev` and Compose set it automatically for their respective browser-facing addresses. |
 
 Both Datastore settings are checked at startup. Connections use the specified emulator endpoint without credentials. The legacy Datastore emulator has best-effort compatibility.

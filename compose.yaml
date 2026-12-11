@@ -22,7 +22,7 @@ services:
             mkdir -p "$$export_dir"
             active_snapshot=
             if [ -f "$$export_dir/current" ]; then
-              read -r active_snapshot < "$$export_dir/current"
+              read -r active_snapshot < "$$export_dir/current" || :
               case "$$active_snapshot" in
                 snapshot-a|snapshot-b) ;;
                 *)
@@ -75,7 +75,8 @@ services:
 
           curl --fail --silent --show-error --connect-timeout 1 \
             --retry 10 --retry-connrefused --retry-delay 1 \
-            --request POST http://127.0.0.1:8081/shutdown
+            --request POST http://127.0.0.1:8081/shutdown ||
+            echo "Firestore shutdown request failed; waiting for the emulator to exit." >&2
 
           wait "$$emulator_pid"
           publish_export

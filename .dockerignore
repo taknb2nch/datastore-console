@@ -8,3 +8,5 @@ frontend/dist
 backend/web/dist
 
 **/.env*
+
+**/datastore-emulator-export/
