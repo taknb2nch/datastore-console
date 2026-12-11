@@ -1,18 +1,9 @@
 import { useReducer, useState } from 'react';
 import { readURL } from '../api/client';
-import type { components } from '../api/openapi.gen';
 import { useRead } from '../api/useRead';
+import { EntityDetails } from './EntityDetails';
+import { keyLabel, valueLabel } from './entityLabels';
 import { initialListState, updateList, type PageSize } from './entityListState';
-
-type Entity = components['schemas']['Entity'];
-
-function keyLabel(path: Entity['keyPath']): string {
-  return path.map(part => `${part.kind}(${'id' in part ? part.id : JSON.stringify(part.name)})`).join(' / ');
-}
-
-function valueLabel(value: unknown): string {
-  return typeof value === 'string' ? value : JSON.stringify(value) ?? '';
-}
 
 export function EntityList({ namespace, kind, limit, onLimitChange, revision, ready }: {
   namespace: string;
@@ -24,6 +15,7 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
 }) {
   const [{ sort, cursors, selected, request }, dispatch] = useReducer(updateList, undefined, initialListState);
   const [lastRevision, setLastRevision] = useState(revision);
+  const [detailKey, setDetailKey] = useState<string>();
 
   if (lastRevision !== revision) {
     setLastRevision(revision);
@@ -99,12 +91,12 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
               const properties = new Map(entity.properties.map(property => [property.name, property.value]));
 
               return (
-                <tr key={entity.key} data-selected={selected.has(entity.key)}>
-                  <td className="selection">
+                <tr key={entity.key} data-selected={selected.has(entity.key)} onClick={() => setDetailKey(entity.key)}>
+                  <td className="selection" onClick={event => event.stopPropagation()}>
                     <input type="checkbox" aria-label={`Select ${key}`} checked={selected.has(entity.key)}
                       onChange={event => dispatch({ type: 'select', key: entity.key, checked: event.target.checked })} />
                   </td>
-                  <td className="key-cell">{key}</td>
+                  <td className="key-cell"><button type="button" className="entity-key">{key}</button></td>
                   {columns.map(name => <td key={name}>{valueLabel(properties.get(name))}</td>)}
                 </tr>
               );
@@ -125,6 +117,14 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
         <button type="button" disabled={nextCursor === null}
           onClick={() => { if (nextCursor !== null) dispatch({ type: 'next', cursor: nextCursor }); }}>Next</button>
       </nav>
+      {detailKey !== undefined && (
+        <EntityDetails namespace={namespace} kind={kind} entityKey={detailKey}
+          onClose={() => setDetailKey(undefined)}
+          onSaved={() => {
+            setDetailKey(undefined);
+            dispatch({ type: 'reset' });
+          }} />
+      )}
     </section>
   );
 }

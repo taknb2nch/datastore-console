@@ -11,11 +11,16 @@ import (
 
 const statusTimeout = 3 * time.Second
 
-func NewHandler(httpAddr string, store queryStore) http.Handler {
+type consoleStore interface {
+	queryStore
+	entityStore
+}
+
+func NewHandler(httpAddr string, store consoleStore) http.Handler {
 	return NewDevelopmentHandler(httpAddr, "", store)
 }
 
-func NewDevelopmentHandler(httpAddr, devHTTPAddr string, store queryStore) http.Handler {
+func NewDevelopmentHandler(httpAddr, devHTTPAddr string, store consoleStore) http.Handler {
 	bindHost, bindPort, err := net.SplitHostPort(httpAddr)
 	devHost, devPort, _ := net.SplitHostPort(devHTTPAddr)
 
@@ -54,6 +59,14 @@ func NewDevelopmentHandler(httpAddr, devHTTPAddr string, store queryStore) http.
 			writeError(w, http.StatusMethodNotAllowed, INVALIDARGUMENT, "Method not allowed.")
 		})
 	}
+
+	details := entityDetails(store)
+	mux.HandleFunc("GET /api/entity", details)
+	mux.HandleFunc("PATCH /api/entity", details)
+	mux.HandleFunc("/api/entity", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Allow", "GET, HEAD, PATCH")
+		writeError(w, http.StatusMethodNotAllowed, INVALIDARGUMENT, "Method not allowed.")
+	})
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, NOTFOUND, "API endpoint not found.")

@@ -1,6 +1,6 @@
 import type { paths } from './openapi.gen';
 
-export type ReadPath = '/status' | '/namespaces' | '/kinds' | '/entities';
+export type ReadPath = '/status' | '/namespaces' | '/kinds' | '/entities' | '/entity';
 type Query<Path extends ReadPath> = NonNullable<paths[Path]['get']['parameters']['query']>;
 export type ReadResponse<Path extends ReadPath> = paths[Path]['get']['responses'][200]['content']['application/json'];
 
@@ -21,7 +21,21 @@ export function readURL<Path extends ReadPath>(path: Path, query?: Query<Path>):
 }
 
 export async function readAPI<Path extends ReadPath>(url: ReadURL<Path>, signal: AbortSignal): Promise<ReadResponse<Path>> {
-  const response = await fetch(url, { signal, cache: 'no-store' });
+  return requestJSON(url, { signal, cache: 'no-store' });
+}
+
+type PatchRequest = paths['/entity']['patch']['requestBody']['content']['application/json'];
+
+export function patchEntity(url: ReadURL<'/entity'>, body: PatchRequest): Promise<ReadResponse<'/entity'>> {
+  return requestJSON(url, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+async function requestJSON<T>(url: string, options: RequestInit): Promise<T> {
+  const response = await fetch(url, options);
 
   if (!response.ok) {
     const body = await response.json().catch(() => undefined);

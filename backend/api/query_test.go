@@ -17,7 +17,7 @@ import (
 )
 
 type entityLister struct {
-	queryStore
+	consoleStore
 	list func(context.Context, store.ListOptions) ([]datastore.Entity, *string, error)
 }
 
@@ -87,7 +87,7 @@ func TestListEntitiesError(t *testing.T) {
 }
 
 type metadataErrorStore struct {
-	queryStore
+	consoleStore
 }
 
 func (metadataErrorStore) ListNamespaces(context.Context) ([]string, error) {

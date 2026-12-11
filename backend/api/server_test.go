@@ -178,7 +178,7 @@ func TestRoutingErrors(t *testing.T) {
 }
 
 type connectionProbe struct {
-	queryStore
+	consoleStore
 	probe func(context.Context) error
 }
 
