@@ -20,31 +20,40 @@ func Load() (Config, error) {
 		ProjectID:    strings.TrimSpace(os.Getenv("DATASTORE_PROJECT_ID")),
 		HTTPAddr:     strings.TrimSpace(os.Getenv("HTTP_ADDR")),
 	}
+
 	if cfg.ProjectID == "" || cfg.ProjectID == "*detect-project-id*" {
 		return Config{}, fmt.Errorf("DATASTORE_PROJECT_ID must specify an explicit project ID")
 	}
+
 	if err := validateAddress(cfg.EmulatorHost, true); err != nil {
 		return Config{}, fmt.Errorf("DATASTORE_EMULATOR_HOST: %w", err)
 	}
+
 	if cfg.HTTPAddr == "" {
 		cfg.HTTPAddr = "127.0.0.1:8080"
 	}
+
 	if err := validateAddress(cfg.HTTPAddr, false); err != nil {
 		return Config{}, fmt.Errorf("HTTP_ADDR: %w", err)
 	}
+
 	return cfg, nil
 }
 
 func validateAddress(address string, requireHost bool) error {
 	host, port, err := net.SplitHostPort(address)
+
 	if err != nil || (requireHost && host == "") ||
 		strings.ContainsAny(host, "/?#@ \\	\r\n") ||
 		(strings.Contains(host, ":") && net.ParseIP(host) == nil) {
 		return fmt.Errorf("expected a host and numeric port")
 	}
+
 	number, err := strconv.ParseUint(port, 10, 16)
+
 	if err != nil || number == 0 || strconv.FormatUint(number, 10) != port {
 		return fmt.Errorf("expected a port from 1 to 65535")
 	}
+
 	return nil
 }

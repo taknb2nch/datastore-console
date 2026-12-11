@@ -13,9 +13,11 @@ func TestKeyEncodingRoundTrip(t *testing.T) {
 	key.Namespace = parent.Namespace
 
 	decoded, err := datastore.DecodeKey(key.Encode())
+
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	if decoded.Namespace != key.Namespace || decoded.Kind != key.Kind || decoded.ID != key.ID ||
 		decoded.Parent == nil || decoded.Parent.Kind != parent.Kind ||
 		decoded.Parent.Name != parent.Name || decoded.Parent.Namespace != parent.Namespace {
