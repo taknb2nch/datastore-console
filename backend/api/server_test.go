@@ -60,6 +60,7 @@ func TestRequestAuthority(t *testing.T) {
 		{"foreign host", "0.0.0.0:8080", "example.com:8080", nil, 400},
 		{"missing host", "127.0.0.1:8080", "", nil, 400},
 		{"wrong port", "127.0.0.1:8080", "127.0.0.1:8081", nil, 400},
+		{"development proxy disabled", "127.0.0.1:8080", "127.0.0.1:5173", nil, 400},
 		{"foreign origin", "127.0.0.1:8080", "127.0.0.1:8080", []string{"https://example.com"}, 400},
 		{"different scheme", "127.0.0.1:8080", "127.0.0.1:8080", []string{"https://127.0.0.1:8080"}, 400},
 		{"empty origin", "127.0.0.1:8080", "127.0.0.1:8080", []string{""}, 400},
@@ -98,6 +99,43 @@ func TestRequestAuthority(t *testing.T) {
 					body.Error.Code != INVALIDARGUMENT || body.Error.Message == "" {
 					t.Fatalf("unexpected error response: %s", response.Body.String())
 				}
+			}
+		})
+	}
+}
+
+func TestDevelopmentRequestAuthority(t *testing.T) {
+	tests := []struct {
+		name, developmentAddr, host, origin string
+		want                                int
+	}{
+		{"Vite proxy", "127.0.0.1:5173", "127.0.0.1:5173", "http://127.0.0.1:5173", http.StatusOK},
+		{"IPv6 Vite proxy", "[::1]:5173", "[::1]:5173", "http://[::1]:5173", http.StatusOK},
+		{"direct API", "127.0.0.1:5173", "127.0.0.1:8080", "http://127.0.0.1:8080", http.StatusOK},
+		{"wrong development host", "127.0.0.1:5173", "localhost:5173", "http://localhost:5173", http.StatusBadRequest},
+		{"wrong development port", "127.0.0.1:5173", "127.0.0.1:5174", "http://127.0.0.1:5174", http.StatusBadRequest},
+		{"cross-origin through proxy", "127.0.0.1:5173", "127.0.0.1:5173", "http://127.0.0.1:8080", http.StatusBadRequest},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			handler := NewDevelopmentHandler("127.0.0.1:8080", tt.developmentAddr, connectionProbe{
+				probe: func(context.Context) error {
+					if tt.want != http.StatusOK {
+						t.Fatal("invalid request reached the emulator probe")
+					}
+
+					return nil
+				},
+			})
+			request := httptest.NewRequest("GET", "/api/status", nil)
+			request.Host = tt.host
+			request.Header.Set("Origin", tt.origin)
+			response := httptest.NewRecorder()
+			handler.ServeHTTP(response, request)
+
+			if response.Code != tt.want {
+				t.Fatalf("status = %d, want %d", response.Code, tt.want)
 			}
 		})
 	}

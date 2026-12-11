@@ -12,6 +12,7 @@ type Config struct {
 	EmulatorHost string
 	ProjectID    string
 	HTTPAddr     string
+	DevHTTPAddr  string
 }
 
 func Load() (Config, error) {
@@ -19,6 +20,7 @@ func Load() (Config, error) {
 		EmulatorHost: strings.TrimSpace(os.Getenv("DATASTORE_EMULATOR_HOST")),
 		ProjectID:    strings.TrimSpace(os.Getenv("DATASTORE_PROJECT_ID")),
 		HTTPAddr:     strings.TrimSpace(os.Getenv("HTTP_ADDR")),
+		DevHTTPAddr:  strings.TrimSpace(os.Getenv("DEV_HTTP_ADDR")),
 	}
 
 	if cfg.ProjectID == "" || cfg.ProjectID == "*detect-project-id*" {
@@ -35,6 +37,14 @@ func Load() (Config, error) {
 
 	if err := validateAddress(cfg.HTTPAddr, false); err != nil {
 		return Config{}, fmt.Errorf("HTTP_ADDR: %w", err)
+	}
+
+	if cfg.DevHTTPAddr != "" {
+		host, _, _ := net.SplitHostPort(cfg.DevHTTPAddr)
+
+		if err := validateAddress(cfg.DevHTTPAddr, true); err != nil || !net.ParseIP(host).IsLoopback() {
+			return Config{}, fmt.Errorf("DEV_HTTP_ADDR must specify a loopback IP and numeric port")
+		}
 	}
 
 	return cfg, nil

@@ -3,15 +3,26 @@ SHELL := /bin/bash
 
 TEST_EMULATOR_IMAGE ?= gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
 
-.PHONY: generate test test-emulator test-emulator-host review
+.PHONY: generate dev test test-emulator test-emulator-host review
 
 generate:
 	cd backend && go tool oapi-codegen -config ../openapi/oapi-codegen.yaml ../openapi/openapi.yaml
 	npm --prefix frontend run generate
 
+dev:
+	@work=$$(mktemp -d); \
+	trap 'if [[ -n "$${api:-}" ]]; then kill "$$api" 2>/dev/null || true; fi; if [[ -n "$${vite:-}" ]]; then kill "$$vite" 2>/dev/null || true; fi; rm -rf -- "$$work"' EXIT; \
+	trap 'exit 130' INT; \
+	trap 'exit 143' TERM; \
+	(cd backend && go build -o "$$work/datastore-console" ./cmd/datastore-console); \
+	HTTP_ADDR=127.0.0.1:8080 DEV_HTTP_ADDR=127.0.0.1:5173 "$$work/datastore-console" & api=$$!; \
+	node frontend/node_modules/vite/bin/vite.js frontend & vite=$$!; \
+	wait -n "$$api" "$$vite"
+
 test:
 	cd backend && go test ./...
 	npm --prefix frontend run typecheck
+	npm --prefix frontend test
 
 # In-memory test instance. Run make test with TEST_DATASTORE_EMULATOR_HOST=127.0.0.1:18081.
 test-emulator:
