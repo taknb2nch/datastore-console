@@ -13,13 +13,13 @@ import (
 
 func TestStatus(t *testing.T) {
 	for _, probeErr := range []error{nil, errors.New("emulator unavailable"), context.DeadlineExceeded} {
-		handler := NewHandler("127.0.0.1:8080", func(ctx context.Context) error {
+		handler := NewHandler("127.0.0.1:8080", connectionProbe{probe: func(ctx context.Context) error {
 			if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) > statusTimeout {
 				t.Fatal("expected bounded connection check")
 			}
 
 			return probeErr
-		})
+		}})
 
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest("GET", "http://127.0.0.1:8080/api/status", nil))
@@ -69,13 +69,13 @@ func TestRequestAuthority(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			handler := NewHandler(tt.bind, func(context.Context) error {
+			handler := NewHandler(tt.bind, connectionProbe{probe: func(context.Context) error {
 				if tt.want != 200 {
 					t.Fatal("invalid request reached the emulator probe")
 				}
 
 				return nil
-			})
+			}})
 
 			request := httptest.NewRequest("GET", "/api/status", nil)
 			request.Host = tt.host
@@ -104,11 +104,11 @@ func TestRequestAuthority(t *testing.T) {
 }
 
 func TestRoutingErrors(t *testing.T) {
-	handler := NewHandler("127.0.0.1:8080", func(context.Context) error {
+	handler := NewHandler("127.0.0.1:8080", connectionProbe{probe: func(context.Context) error {
 		t.Fatal("routing error reached the emulator probe")
 
 		return nil
-	})
+	}})
 
 	tests := []struct {
 		method, path string
@@ -118,6 +118,9 @@ func TestRoutingErrors(t *testing.T) {
 	}{
 		{"GET", "/api/unknown", http.StatusNotFound, NOTFOUND, ""},
 		{"POST", "/api/status", http.StatusMethodNotAllowed, INVALIDARGUMENT, "GET, HEAD"},
+		{"POST", "/api/namespaces", http.StatusMethodNotAllowed, INVALIDARGUMENT, "GET, HEAD"},
+		{"POST", "/api/kinds", http.StatusMethodNotAllowed, INVALIDARGUMENT, "GET, HEAD"},
+		{"POST", "/api/entities", http.StatusMethodNotAllowed, INVALIDARGUMENT, "GET, HEAD"},
 	}
 
 	for _, tt := range tests {
@@ -134,4 +137,13 @@ func TestRoutingErrors(t *testing.T) {
 			t.Fatalf("%s %s: unexpected body %s", tt.method, tt.path, response.Body.String())
 		}
 	}
+}
+
+type connectionProbe struct {
+	queryStore
+	probe func(context.Context) error
+}
+
+func (p connectionProbe) CheckConnection(ctx context.Context) error {
+	return p.probe(ctx)
 }

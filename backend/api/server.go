@@ -11,7 +11,7 @@ import (
 
 const statusTimeout = 3 * time.Second
 
-func NewHandler(httpAddr string, checkConnection func(context.Context) error) http.Handler {
+func NewHandler(httpAddr string, store queryStore) http.Handler {
 	bindHost, bindPort, err := net.SplitHostPort(httpAddr)
 
 	if err != nil {
@@ -26,7 +26,7 @@ func NewHandler(httpAddr string, checkConnection func(context.Context) error) ht
 
 		result := Status{Connected: true}
 
-		if err := checkConnection(ctx); err != nil {
+		if err := store.CheckConnection(ctx); err != nil {
 			message := "Could not connect to the Datastore emulator: " + err.Error()
 			result = Status{Connected: false, Message: &message}
 		}
@@ -35,10 +35,20 @@ func NewHandler(httpAddr string, checkConnection func(context.Context) error) ht
 		writeJSON(w, http.StatusOK, result)
 	})
 
-	mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Allow", "GET, HEAD")
-		writeError(w, http.StatusMethodNotAllowed, INVALIDARGUMENT, "Method not allowed.")
-	})
+	for path, read := range map[string]http.HandlerFunc{
+		"/api/namespaces": listNamespaces(store),
+		"/api/kinds":      listKinds(store),
+		"/api/entities":   listEntities(store),
+	} {
+		mux.HandleFunc("GET "+path, read)
+	}
+
+	for _, path := range []string{"/api/status", "/api/namespaces", "/api/kinds", "/api/entities"} {
+		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Allow", "GET, HEAD")
+			writeError(w, http.StatusMethodNotAllowed, INVALIDARGUMENT, "Method not allowed.")
+		})
+	}
 
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, NOTFOUND, "API endpoint not found.")
