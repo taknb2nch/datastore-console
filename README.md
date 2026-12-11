@@ -41,7 +41,7 @@ With persistence enabled, the emulator writes its export to `<DATASTORE_DATA_DIR
 
 To switch to in-memory operation, run `docker compose down`, set `DATASTORE_PERSISTENCE=false` in `.env`, then run `docker compose up -d`. Each start in this mode begins with an empty emulator and changes are discarded on stop. Saved exports are left untouched. Stop the services, set `DATASTORE_PERSISTENCE=true`, and start them again to restore the previous export for the configured project and data directory.
 
-During operation the emulator holds changes in memory. A forced kill, host crash, or shutdown that exceeds the two-minute grace period can lose changes or leave an incomplete export. If startup fails to import an export, recover it from a known good copy or move the failed export aside to start empty. Use one emulator at a time for a given project and data directory. Back up the export after a successful stop when you need to keep a copy.
+During operation the emulator holds changes in memory. A forced kill, host crash, or shutdown that exceeds the two-minute grace period can lose changes since the last successful export. The emulator writes to a separate directory and switches the active export only after the write completes. If startup fails to import an export, recover it from a known good copy or move the export directory aside to start empty. On Linux, these files may be owned by root. Use one emulator at a time for a given project and data directory. Back up the export after a successful stop when you need to keep a copy.
 
 ## Run only the console image
 
@@ -88,7 +88,7 @@ Open <http://127.0.0.1:8080>.
 | `DATASTORE_EMULATOR_HOST` | Required emulator endpoint as `host:port`, without a URL scheme. |
 | `DATASTORE_PROJECT_ID` | Required explicit project ID. Use the same ID as the emulator and the clients that write its data. |
 | `HTTP_ADDR` | HTTP listener. Defaults to `127.0.0.1:8080` directly and `0.0.0.0:8080` inside the image. Keep Docker port publishing on loopback and use the same host and container port, since the API validates the request Host. |
-| `DEV_HTTP_ADDR` | Optional development setting. Allows requests through the Vite proxy using its browser-facing Host and Origin. It accepts a loopback IP and port only, for example `127.0.0.1:5173`. `make dev` sets it automatically. |
+| `DEV_HTTP_ADDR` | Optional development setting. Allows requests through the Vite proxy using its browser-facing Host and Origin. It accepts a loopback IP and port only, for example `127.0.0.1:5173`. `make dev` and Compose set it automatically for their respective browser-facing addresses. |
 
 Both Datastore settings are checked at startup. Connections use the specified emulator endpoint without credentials. The legacy Datastore emulator has best-effort compatibility.
 

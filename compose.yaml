@@ -1,6 +1,6 @@
 services:
   firestore:
-    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:595.0.0-emulators
     environment:
       DATASTORE_PROJECT_ID: ${DATASTORE_PROJECT_ID:-datastore-console-local}
       DATASTORE_PERSISTENCE: "${DATASTORE_PERSISTENCE-true}"
@@ -20,10 +20,31 @@ services:
           true)
             export_dir="/data/$$DATASTORE_PROJECT_ID/datastore-emulator-export"
             mkdir -p "$$export_dir"
-            set -- --export-on-exit="$$export_dir" --export-name=snapshot
+            active_snapshot=
+            if [ -f "$$export_dir/current" ]; then
+              read -r active_snapshot < "$$export_dir/current"
+              case "$$active_snapshot" in
+                snapshot-a|snapshot-b) ;;
+                *)
+                  echo "Invalid active Firestore export in $$export_dir/current." >&2
+                  exit 1
+                  ;;
+              esac
+            elif [ -d "$$export_dir/snapshot" ]; then
+              active_snapshot=snapshot
+            fi
 
-            if [ -d "$$export_dir/snapshot" ]; then
-              set -- "$$@" --import-data="$$export_dir/snapshot/snapshot.overall_export_metadata"
+            # Write to the inactive slot so an interrupted export preserves the active one.
+            new_snapshot=snapshot-a
+            if [ "$$active_snapshot" = snapshot-a ]; then
+              new_snapshot=snapshot-b
+            fi
+
+            rm -rf -- "$$export_dir/$$new_snapshot"
+            set -- --export-on-exit="$$export_dir" --export-name="$$new_snapshot"
+
+            if [ -n "$$active_snapshot" ]; then
+              set -- "$$@" --import-data="$$export_dir/$$active_snapshot/$$active_snapshot.overall_export_metadata"
             fi
             ;;
           false)
@@ -34,18 +55,34 @@ services:
             ;;
         esac
 
+        publish_export() {
+          if [ "$$DATASTORE_PERSISTENCE" = true ]; then
+            if [ ! -f "$$export_dir/$$new_snapshot/$$new_snapshot.overall_export_metadata" ]; then
+              echo "Firestore stopped without a complete export in $$export_dir/$$new_snapshot." >&2
+              return 1
+            fi
+
+            pointer=$$(mktemp "$$export_dir/.current.XXXXXXXX")
+            printf '%s\n' "$$new_snapshot" > "$$pointer"
+            chmod 644 "$$pointer"
+            mv -T -- "$$pointer" "$$export_dir/current"
+          fi
+        }
+
         # Let the emulator finish its export through its graceful shutdown endpoint.
         shutdown() {
+          trap '' TERM INT
+
           curl --fail --silent --show-error --connect-timeout 1 \
             --retry 10 --retry-connrefused --retry-delay 1 \
             --request POST http://127.0.0.1:8081/shutdown
 
           wait "$$emulator_pid"
-          exit "$$?"
+          publish_export
+          exit 0
         }
 
-        trap shutdown TERM INT
-
+        # Start the emulator directly to control its lifecycle and project ID.
         java -Duser.language=en \
           -cp /google-cloud-sdk/platform/cloud-firestore-emulator/cloud-firestore-emulator.jar \
           com.google.cloud.datastore.emulator.firestore.CloudFirestore start \
@@ -53,11 +90,16 @@ services:
           --project_id="$$DATASTORE_PROJECT_ID" --single_project_mode=true \
           --single_project_mode_error=true "$$@" &
         emulator_pid=$$!
+        trap shutdown TERM INT
+
         wait "$$emulator_pid"
+        publish_export
     volumes:
       - type: bind
         source: ${DATASTORE_DATA_DIR:-./data}
         target: /data
+        bind:
+          create_host_path: true
     ports:
       - "127.0.0.1:${FIRESTORE_PORT:-8081}:8081"
     stop_grace_period: 2m
