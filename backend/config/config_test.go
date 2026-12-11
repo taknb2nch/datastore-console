@@ -22,11 +22,13 @@ func TestLoad(t *testing.T) {
 		{"leading zero", "firestore:8081", "test-project", ":08080", "", "HTTP_ADDR"},
 		{"invalid listen address", "firestore:8081", "test-project", ":65536", "", "HTTP_ADDR"},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv("DATASTORE_EMULATOR_HOST", tt.emulator)
 			t.Setenv("DATASTORE_PROJECT_ID", tt.project)
 			t.Setenv("HTTP_ADDR", tt.httpAddr)
+
 			cfg, err := Load()
 			if tt.wantError != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantError) {
@@ -34,6 +36,7 @@ func TestLoad(t *testing.T) {
 				}
 				return
 			}
+
 			want := Config{EmulatorHost: strings.TrimSpace(tt.emulator), ProjectID: strings.TrimSpace(tt.project), HTTPAddr: tt.wantAddr}
 			if err != nil || cfg != want {
 				t.Fatalf("Load() = %+v, %v, want %+v", cfg, err, want)

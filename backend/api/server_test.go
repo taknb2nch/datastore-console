@@ -19,12 +19,14 @@ func TestStatus(t *testing.T) {
 			}
 			return probeErr
 		})
+
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest("GET", "http://127.0.0.1:8080/api/status", nil))
 		if response.Code != http.StatusOK || response.Header().Get("Content-Type") != "application/json" ||
 			response.Header().Get("Cache-Control") != "no-store" {
 			t.Fatalf("unexpected status response: %d %v", response.Code, response.Header())
 		}
+
 		var result Status
 		if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 			t.Fatal(err)
@@ -59,6 +61,7 @@ func TestRequestAuthority(t *testing.T) {
 		{"opaque origin", "127.0.0.1:8080", "127.0.0.1:8080", []string{"null"}, 400},
 		{"multiple origins", "127.0.0.1:8080", "127.0.0.1:8080", []string{"http://127.0.0.1:8080", "http://example.com"}, 400},
 	}
+
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			handler := NewHandler(tt.bind, func(context.Context) error {
@@ -67,16 +70,19 @@ func TestRequestAuthority(t *testing.T) {
 				}
 				return nil
 			})
+
 			request := httptest.NewRequest("GET", "/api/status", nil)
 			request.Host = tt.host
 			for _, origin := range tt.origins {
 				request.Header.Add("Origin", origin)
 			}
+
 			response := httptest.NewRecorder()
 			handler.ServeHTTP(response, request)
 			if response.Code != tt.want {
 				t.Fatalf("status = %d, want %d", response.Code, tt.want)
 			}
+
 			if tt.want == http.StatusBadRequest {
 				var body Error
 				if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil ||
@@ -102,12 +108,14 @@ func TestRoutingErrors(t *testing.T) {
 		{"GET", "/api/unknown", http.StatusNotFound, NOTFOUND, ""},
 		{"POST", "/api/status", http.StatusMethodNotAllowed, INVALIDARGUMENT, "GET, HEAD"},
 	}
+
 	for _, tt := range tests {
 		response := httptest.NewRecorder()
 		handler.ServeHTTP(response, httptest.NewRequest(tt.method, "http://127.0.0.1:8080"+tt.path, nil))
 		if response.Code != tt.status || response.Header().Get("Allow") != tt.allow {
 			t.Fatalf("%s %s: unexpected status or Allow: %d %v", tt.method, tt.path, response.Code, response.Header())
 		}
+
 		var body Error
 		if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil || body.Error.Code != tt.code {
 			t.Fatalf("%s %s: unexpected body %s", tt.method, tt.path, response.Body.String())

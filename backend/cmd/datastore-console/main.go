@@ -20,6 +20,7 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
 	if err := run(ctx); err != nil {
 		log.Print(err)
 		os.Exit(1)
@@ -31,6 +32,7 @@ func run(ctx context.Context) (err error) {
 	if err != nil {
 		return err
 	}
+
 	client, err := datastore.NewClient(ctx, cfg.EmulatorHost, cfg.ProjectID)
 	if err != nil {
 		return fmt.Errorf("create Datastore emulator client: %w", err)
@@ -48,8 +50,8 @@ func run(ctx context.Context) (err error) {
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-
 	log.Printf("Listening on %s", listener.Addr())
+
 	served := make(chan error, 1)
 	go func() {
 		served <- server.Serve(listener)
@@ -61,6 +63,7 @@ func run(ctx context.Context) (err error) {
 	case <-ctx.Done():
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
+
 		if err := server.Shutdown(shutdownCtx); err != nil {
 			return errors.Join(err, server.Close())
 		}

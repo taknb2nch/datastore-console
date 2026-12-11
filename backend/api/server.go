@@ -16,6 +16,7 @@ func NewHandler(httpAddr string, checkConnection func(context.Context) error) ht
 	if err != nil {
 		panic(err)
 	}
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), statusTimeout)
@@ -26,6 +27,7 @@ func NewHandler(httpAddr string, checkConnection func(context.Context) error) ht
 			message := "Could not connect to the Datastore emulator: " + err.Error()
 			result = Status{Connected: false, Message: &message}
 		}
+
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, http.StatusOK, result)
 	})
@@ -42,6 +44,7 @@ func NewHandler(httpAddr string, checkConnection func(context.Context) error) ht
 		if r.TLS != nil {
 			scheme, defaultPort = "https", "443"
 		}
+
 		host, port, ok := splitAuthority(r.Host, defaultPort)
 		if !ok || port != bindPort || !allowedHost(host, bindHost) {
 			writeError(w, http.StatusBadRequest, INVALIDARGUMENT, "Invalid Host.")
@@ -56,6 +59,7 @@ func NewHandler(httpAddr string, checkConnection func(context.Context) error) ht
 				return
 			}
 		}
+
 		mux.ServeHTTP(w, r)
 	})
 }
