@@ -171,7 +171,7 @@ Compose は次の設定を `.env` から取得し、未指定の場合は既定�
 - Entity の新規作成
 - Key、Property 名、型、インデックス設定の変更
 - Property の追加・削除
-- 複雑な型の編集
+- Array・Embedded Entity の構造変更、その他の複雑な型の編集
 - GQL 検索、条件検索
 - 管理コンソールからのインポート・エクスポート
 - 削除履歴・Undo
