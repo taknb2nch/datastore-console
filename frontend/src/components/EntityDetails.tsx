@@ -3,7 +3,7 @@ import { patchEntity, readURL } from '../api/client';
 import type { components } from '../api/openapi.gen';
 import { useRead } from '../api/useRead';
 import { keyLabel, valueLabel } from './entityLabels';
-import { inputError } from './propertyValidation';
+import { saveState } from './propertyValidation';
 
 type Property = components['schemas']['Property'];
 type Draft = string | boolean;
@@ -33,25 +33,7 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, on
   }, []);
 
   const properties = result.state === 'success' ? result.data.properties : [];
-  const errors = new Map<string, string>();
-
-  const changes = properties.flatMap(property => {
-    const value = drafts.get(property.name);
-
-    if (value === undefined || value === property.value) {
-      return [];
-    }
-
-    const message = inputError(property, value);
-
-    if (message) {
-      errors.set(property.name, message);
-    }
-
-    return [{ name: property.name, value }];
-  });
-
-  const canSave = result.state === 'success' && !pending && errors.size === 0;
+  const { changes, errors, canSave } = saveState(properties, drafts, result.state === 'success', pending);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -90,7 +72,7 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, on
 
     if (property.editable && property.type === 'Boolean' && typeof value === 'boolean') {
       return (
-        <select aria-label={property.name} value={String(value)} onChange={event => edit(event.target.value === 'true')}>
+        <select aria-label={property.name} aria-invalid={errors.has(property.name)} value={String(value)} onChange={event => edit(event.target.value === 'true')}>
           <option value="true">true</option>
           <option value="false">false</option>
         </select>
@@ -99,10 +81,10 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, on
 
     if (property.editable && typeof value === 'string') {
       if (property.type === 'String') {
-        return <textarea aria-label={property.name} value={value} rows={2} onChange={event => edit(event.target.value)} />;
+        return <textarea aria-label={property.name} aria-invalid={errors.has(property.name)} value={value} rows={2} onChange={event => edit(event.target.value)} />;
       }
 
-      return <input aria-label={property.name} value={value} onChange={event => edit(event.target.value)} />;
+      return <input aria-label={property.name} aria-invalid={errors.has(property.name)} value={value} onChange={event => edit(event.target.value)} />;
     }
 
     return <pre>{valueLabel(value)}</pre>;
@@ -140,7 +122,7 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, on
                       <td>{property.indexed ? 'Yes' : 'No'}</td>
                       <td>
                         {propertyValue(property)}
-                        {errors.has(property.name) && <p className="error" role="alert">{errors.get(property.name)}</p>}
+                        {errors.has(property.name) && <p className="error" role="status">{errors.get(property.name)}</p>}
                       </td>
                     </tr>
                   ))}

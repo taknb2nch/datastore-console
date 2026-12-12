@@ -38,9 +38,35 @@ export function inputError(property: Pick<Property, 'type' | 'indexed'>, value: 
       const year = new Date(value).getUTCFullYear();
 
       // Date normalizes impossible days such as February 30.
-      if (!date || !(year >= 1 && year <= 9999) || !new Date(date).toISOString().startsWith(date)) {
+      const day = new Date(date ?? '');
+
+      if (!date || Number.isNaN(day.getTime()) || !(year >= 1 && year <= 9999) || !day.toISOString().startsWith(date)) {
         return 'Enter an RFC3339 timestamp with whole microseconds.';
       }
     }
   }
+}
+
+export function saveState(properties: Property[], drafts: ReadonlyMap<string, string | boolean>, loaded: boolean, pending: boolean) {
+  const errors = new Map<string, string>();
+
+  const changes = properties.flatMap(property => {
+    const value = drafts.get(property.name);
+
+    if (value === undefined || value === property.value) {
+      return [];
+    }
+
+    const message = inputError(property, value);
+
+    if (message) {
+      errors.set(property.name, message);
+    }
+
+    return [{ name: property.name, value }];
+  });
+
+  const canSave = loaded && !pending && errors.size === 0;
+
+  return { changes, errors, canSave };
 }
