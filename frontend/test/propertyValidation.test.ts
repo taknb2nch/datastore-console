@@ -54,3 +54,23 @@ test('Save closes unchanged drafts and only submits valid edits after loading', 
   assert.equal(state().canSave, true);
   assert.deepEqual(state().changes, []);
 });
+
+test('validate nested typed JSON and ignore whitespace', () => {
+  const property = {
+    name: 'items', type: 'Array' as const, indexed: true, editable: true,
+    value: [{ type: 'EmbeddedEntity', value: { properties: [
+      { name: 'id', type: 'Integer', value: '9223372036854775807', indexed: false },
+    ] } }, { type: 'Null', value: null }],
+  };
+
+  const state = (value: string) => saveState([property], new Map([['items', value]]), true, false);
+  const json = '[["EmbeddedEntity", [["id","Integer","9223372036854775807"]]], ["Null", null]]';
+
+  assert.deepEqual(state(json).changes, []);
+  assert.equal(state(json.replace('5807', '5806')).changes.length, 1);
+
+  for (const bad of ['[', '[]', json.replace('id', 'name'), json.replace('Integer', 'String'),
+    json.replace('5807', '5808'), json.replace('null', 'false')]) {
+    assert.equal(state(bad).canSave, false, bad);
+  }
+});

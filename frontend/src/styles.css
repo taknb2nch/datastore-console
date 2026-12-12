@@ -236,3 +236,15 @@ button.danger:not(:disabled) {
   animation: spin .8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(1turn); } }
+
+.entity-details .close {
+  float: right;
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  font-size: 1.4rem;
+  line-height: 1;
+  padding: .25rem .5rem;
+}
+.entity-details .json-value { font-family: ui-monospace, monospace; line-height: 1.45; }
+.entity-details summary { cursor: pointer; color: var(--muted); font-size: .85rem; margin-top: .35rem; }

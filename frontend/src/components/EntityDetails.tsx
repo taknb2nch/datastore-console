@@ -3,7 +3,7 @@ import { patchEntity, readURL } from '../api/client';
 import type { components } from '../api/openapi.gen';
 import { useRead } from '../api/useRead';
 import { keyLabel, valueLabel } from './entityLabels';
-import { saveState } from './propertyValidation';
+import { formattedJSON, isContainer, saveState } from './propertyValidation';
 
 type Property = components['schemas']['Property'];
 type Draft = string | boolean;
@@ -70,6 +70,24 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, on
       setDrafts(current => new Map(current).set(property.name, input));
     }
 
+    if (isContainer(property)) {
+      const json = typeof value === 'string' ? value : formattedJSON(property);
+
+      return (
+        <>
+          <textarea readOnly={!property.editable} className="json-value" aria-label={property.name} aria-invalid={errors.has(property.name)}
+            spellCheck={false} rows={Math.min(12, json.split('\n').length + 1)}
+            value={json} onChange={event => edit(event.target.value)} />
+          {(property.type === 'EmbeddedEntity' || (property.value as Property[]).some(item => item.type === 'EmbeddedEntity')) && (
+            <details>
+              <summary>Original properties and indexes</summary>
+              <pre>{JSON.stringify(property.value, null, 2)}</pre>
+            </details>
+          )}
+        </>
+      );
+    }
+
     if (property.editable && property.type === 'Boolean' && typeof value === 'boolean') {
       return (
         <select aria-label={property.name} aria-invalid={errors.has(property.name)} value={String(value)} onChange={event => edit(event.target.value === 'true')}>
@@ -101,6 +119,7 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, on
       }}>
       <form onSubmit={save}>
         <header>
+          <button type="button" className="close" aria-label="Close" disabled={pending} onClick={onClose}>×</button>
           <h2 id={title}>Entity details</h2>
           {result.state === 'success' && <p className="key-cell">{keyLabel(result.data.keyPath)}</p>}
         </header>

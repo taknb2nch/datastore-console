@@ -170,7 +170,12 @@ func (e ListEntitiesParamsDirection) Valid() bool {
 
 // Change defines model for Change.
 type Change struct {
-	Name  string       `json:"name"`
+	Name string `json:"name"`
+
+	// Value Array・EmbeddedEntity の変更は JSON 文字列。Array は [型, 値] の配列、
+	// EmbeddedEntity は [名前, 型, 値] の配列。入れ子にも同じ形式を適用する。
+	// 単純値は Property.value と同じ表現。読み取り専用値は変更不可。
+	// 名前・型・配列長と各位置の型を維持する。Key とインデックス設定は既存属性を使用する。
 	Value Change_Value `json:"value"`
 }
 
@@ -180,7 +185,10 @@ type ChangeValue0 = string
 // ChangeValue1 defines model for Change.Value.1.
 type ChangeValue1 = bool
 
-// Change_Value defines model for Change.Value.
+// Change_Value Array・EmbeddedEntity の変更は JSON 文字列。Array は [型, 値] の配列、
+// EmbeddedEntity は [名前, 型, 値] の配列。入れ子にも同じ形式を適用する。
+// 単純値は Property.value と同じ表現。読み取り専用値は変更不可。
+// 名前・型・配列長と各位置の型を維持する。Key とインデックス設定は既存属性を使用する。
 type Change_Value struct {
 	union json.RawMessage
 }

@@ -653,6 +653,11 @@ components:
       properties:
         name: *id001
         value:
+          description: |
+            Array・EmbeddedEntity の変更は JSON 文字列。Array は [型, 値] の配列、
+            EmbeddedEntity は [名前, 型, 値] の配列。入れ子にも同じ形式を適用する。
+            単純値は Property.value と同じ表現。読み取り専用値は変更不可。
+            名前・型・配列長と各位置の型を維持する。Key とインデックス設定は既存属性を使用する。
           oneOf:
           - *id001
           - *id002
