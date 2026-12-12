@@ -51,7 +51,7 @@ func run(ctx context.Context) (err error) {
 		return fmt.Errorf("listen for HTTP requests: %w", err)
 	}
 
-	handler := api.NewDevelopmentHandler(cfg.HTTPAddr, cfg.DevHTTPAddr, client)
+	handler := api.NewHandlerWithPorts(cfg.HTTPAddr, cfg.DevHTTPAddr, cfg.ConsolePort, client)
 	server := &http.Server{
 		Handler:           web.NewHandler(handler),
 		ReadHeaderTimeout: 5 * time.Second,

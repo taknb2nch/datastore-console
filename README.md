@@ -10,7 +10,7 @@ With Docker and the Compose plugin installed, start both services from the repos
 docker compose up --build -d
 ```
 
-Open <http://127.0.0.1:8080>. If the emulator is still starting or restoring data, wait for it to start and use **Refresh** in the console.
+Open <http://127.0.0.1:8080> or <http://localhost:8080>. If the emulator is still starting or restoring data, wait for it to start and use **Refresh** in the console.
 
 Compose uses these defaults for unset variables. Empty values use the defaults for all settings except `DATASTORE_PERSISTENCE`. To customize them, copy `.env.example` to `.env` and edit the values. Variables exported in your shell take precedence over `.env`.
 
@@ -22,7 +22,7 @@ Compose uses these defaults for unset variables. Empty values use the defaults f
 | `FIRESTORE_PORT` | `8081` | Host port for the emulator on `127.0.0.1`. |
 | `CONSOLE_PORT` | `8080` | Host port for the console on `127.0.0.1`. |
 
-Stop the services with `docker compose down` and wait for it to finish. To switch projects, stop the current services before changing `DATASTORE_PROJECT_ID` in `.env`, then run `docker compose up -d`. Each project has its own data. To change the ports, follow the same stop, edit, and start sequence using `FIRESTORE_PORT` and `CONSOLE_PORT`. Open the console at `http://127.0.0.1:<CONSOLE_PORT>`.
+Stop the services with `docker compose down` and wait for it to finish. To switch projects, stop the current services before changing `DATASTORE_PROJECT_ID` in `.env`, then run `docker compose up -d`. Each project has its own data. To change the ports, follow the same stop, edit, and start sequence using `FIRESTORE_PORT` and `CONSOLE_PORT`. For example, with `CONSOLE_PORT=8092`, open <http://localhost:8092> or <http://127.0.0.1:8092>.
 
 ### Connect a host application
 
@@ -88,8 +88,9 @@ Open <http://127.0.0.1:8080>.
 | --- | --- |
 | `DATASTORE_EMULATOR_HOST` | Required emulator endpoint as `host:port`, without a URL scheme. |
 | `DATASTORE_PROJECT_ID` | Required explicit project ID. Use the same ID as the emulator and the clients that write its data. |
-| `HTTP_ADDR` | HTTP listener. Defaults to `127.0.0.1:8080` directly and `0.0.0.0:8080` inside the image. Keep Docker port publishing on loopback. For a different host port, set `DEV_HTTP_ADDR` to the published address and open the console at that loopback IP. |
-| `DEV_HTTP_ADDR` | Optional development setting. Allows requests through the Vite proxy using its browser-facing Host and Origin. It accepts a loopback IP and port only, for example `127.0.0.1:5173`. `make dev` and Compose set it automatically for their respective browser-facing addresses. |
+| `HTTP_ADDR` | HTTP listener. Defaults to `127.0.0.1:8080` directly and `0.0.0.0:8080` inside the image. Keep Docker port publishing on loopback. |
+| `COMPOSE_CONSOLE_PORT` | Compose sets this automatically from `CONSOLE_PORT`. With `docker run -p 127.0.0.1:9000:8080`, add `-e COMPOSE_CONSOLE_PORT=9000` to allow both `localhost` and `127.0.0.1` on port 9000. Leave unset when running the binary directly. This does not change the listener. |
+| `DEV_HTTP_ADDR` | Optional development setting. Allows requests through the Vite proxy using its browser-facing Host and Origin. It accepts a loopback IP and port only, for example `127.0.0.1:5173`. `make dev` sets it automatically. |
 
 Both Datastore settings are checked at startup. Connections use the specified emulator endpoint without credentials. The legacy Datastore emulator has best-effort compatibility.
 
