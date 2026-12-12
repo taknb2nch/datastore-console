@@ -1,21 +1,13 @@
 import { useEffect, useState } from 'react';
 import { readAPI, type ReadResponse, type ReadPath, type ReadURL } from './client';
-
-type Result<T> =
-  | { state: 'loading' }
-  | { state: 'success'; data: T }
-  | { state: 'error'; message: string };
+import { readResult, type Completed } from './readResult';
 
 export function useRead<Path extends ReadPath>(
   url: ReadURL<Path> | null,
   revision: number,
-): Result<ReadResponse<Path>> {
+) {
   type Response = ReadResponse<Path>;
-  const [completed, setCompleted] = useState<{
-    url: string;
-    revision: number;
-    result: Result<Response>;
-  }>();
+  const [completed, setCompleted] = useState<Completed<Response>>();
 
   useEffect(() => {
     if (url === null) {
@@ -25,7 +17,7 @@ export function useRead<Path extends ReadPath>(
     const requestURL = url;
     const controller = new AbortController();
 
-    function finish(result: Result<Response>) {
+    function finish(result: Completed<Response>['result']) {
       if (!controller.signal.aborted) {
         setCompleted({ url: requestURL, revision, result });
       }
@@ -39,7 +31,5 @@ export function useRead<Path extends ReadPath>(
     return () => controller.abort();
   }, [url, revision]);
 
-  return completed?.url === url && completed.revision === revision
-    ? completed.result
-    : { state: 'loading' };
+  return readResult(completed, url, revision);
 }

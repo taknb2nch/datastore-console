@@ -1,8 +1,9 @@
+import { Loading } from './components/Loading';
 import { useState } from 'react';
 import { readURL } from './api/client';
 import { useRead } from './api/useRead';
 import { EntityList } from './components/EntityList';
-import type { PageSize } from './components/entityListState';
+import { listViewState, type PageSize } from './components/entityListState';
 
 export function App() {
   const [panelOpen, setPanelOpen] = useState(true);
@@ -16,7 +17,16 @@ export function App() {
   const namespaces = useRead<'/namespaces'>(readURL('/namespaces'), revision);
   const namespaceAvailable = namespaces.state === 'success' && namespaces.data.namespaces.includes(namespace);
   const kinds = useRead<'/kinds'>(namespaceAvailable ? readURL('/kinds', { namespace }) : null, revision + namespaceRevision);
-  const showEntities = kind !== '' && namespaceAvailable;
+  const [listLoading, setListLoading] = useState(false);
+
+  const { checking, busy, showEntities } = listViewState({
+    statusLoading: status.state === 'loading',
+    namespacesLoading: namespaces.state === 'loading',
+    namespaceAvailable,
+    kindsLoading: kinds.state === 'loading',
+    listLoading,
+    kind,
+  });
 
   if (namespaces.state === 'success' && !namespaceAvailable && namespace !== '') {
     setNamespace('');
@@ -44,7 +54,7 @@ export function App() {
         <h1>Datastore Console</h1>
         <div className="controls">
           <span className="connection" data-connected={connected} role="status">{statusLabel}</span>
-          <button type="button" onClick={() => {
+          <button type="button" disabled={busy} onClick={() => {
             setDeleteError(undefined);
             setRevision(current => current + 1);
           }}>Refresh all</button>
@@ -64,7 +74,7 @@ export function App() {
           <div id="navigation" hidden={!panelOpen}>
             <div className="namespace">
               <label htmlFor="namespace">Namespace</label>
-              <select id="namespace" value={namespace} disabled={namespaces.state !== 'success'} onChange={event => {
+              <select id="namespace" value={namespace} disabled={busy || namespaces.state !== 'success'} onChange={event => {
                 setDeleteError(undefined);
                 setNamespace(event.target.value);
                 setNamespaceRevision(current => current + 1);
@@ -84,7 +94,7 @@ export function App() {
               <ul className="kind-list">
                 {kinds.data.kinds.map(name => (
                   <li key={name}>
-                    <button type="button" aria-pressed={name === kind} onClick={() => {
+                    <button type="button" disabled={busy} aria-pressed={name === kind} onClick={() => {
                       setDeleteError(undefined);
                       setKind(name);
                     }}>{name}</button>
@@ -97,16 +107,14 @@ export function App() {
         {kind && (
           <div hidden={!showEntities}>
             <EntityList key={JSON.stringify([namespace, kind])} namespace={namespace} kind={kind}
-              limit={limit} onLimitChange={setLimit} revision={revision} ready={showEntities} checkingKind={kinds.state === 'loading'}
+              limit={limit} onLimitChange={setLimit} revision={revision} ready={namespaceAvailable} checking={checking}
+              onLoadingChange={setListLoading}
               onDeleted={refreshAfterDelete} />
           </div>
         )}
-        {!showEntities && (
-          <p className="empty-panel">
-            {kind && namespaces.state === 'loading' ? 'Refreshing list…'
-              : kind ? 'Entity list unavailable.' : 'Select a kind to view its entities.'}
-          </p>
-        )}
+        {!showEntities && (checking ? <div className="empty-panel"><Loading /></div> : (
+          <p className="empty-panel">{kind ? 'Entity list unavailable.' : 'Select a kind to view its entities.'}</p>
+        ))}
       </main>
     </>
   );

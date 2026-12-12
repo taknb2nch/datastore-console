@@ -1,4 +1,5 @@
-import { useReducer, useState } from 'react';
+import { Loading } from './Loading';
+import { useLayoutEffect, useReducer, useState } from 'react';
 import { deleteAllEntities, deleteEntity, deleteSelectedEntities, readURL } from '../api/client';
 import { useRead } from '../api/useRead';
 import { DeleteConfirmation, type Deletion } from './DeleteConfirmation';
@@ -6,21 +7,22 @@ import { EntityDetails } from './EntityDetails';
 import { keyLabel, valueLabel } from './entityLabels';
 import { initialListState, updateList, type PageSize } from './entityListState';
 
-export function EntityList({ namespace, kind, limit, onLimitChange, revision, ready, checkingKind, onDeleted }: {
+export function EntityList({ namespace, kind, limit, onLimitChange, revision, ready, checking, onLoadingChange, onDeleted }: {
   namespace: string;
   kind: string;
   limit: PageSize;
   onLimitChange: (limit: PageSize) => void;
   revision: number;
   ready: boolean;
-  checkingKind: boolean;
+  checking: boolean;
+  onLoadingChange: (loading: boolean) => void;
   onDeleted: (error?: string) => void;
 }) {
   const [{ sort, cursors, selected, request }, dispatch] = useReducer(updateList, undefined, initialListState);
   const [lastRevision, setLastRevision] = useState(revision);
   const [detailKey, setDetailKey] = useState<string>();
   const [deletion, setDeletion] = useState<Deletion>();
-  const canDelete = !checkingKind && !(kind.startsWith('__') && kind.endsWith('__'));
+  const canDelete = !(kind.startsWith('__') && kind.endsWith('__'));
 
   if (lastRevision !== revision) {
     setLastRevision(revision);
@@ -30,9 +32,19 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
   const page = useRead<'/entities'>(ready ? readURL('/entities', {
     namespace, kind, limit, cursor: cursors.at(-1), sort: sort.name, direction: sort.direction,
   }) : null, request);
-  const entities = page.state === 'success' ? page.data.entities : [];
+  const loading = ready && page.state === 'loading';
+  const busy = checking || loading;
+
+  useLayoutEffect(() => {
+    onLoadingChange(loading);
+
+    return () => onLoadingChange(false);
+  }, [loading, onLoadingChange]);
+
+  const data = page.state === 'loading' ? page.previous : page.state === 'success' ? page.data : undefined;
+  const entities = data?.entities ?? [];
   const nextCursor = page.state === 'success' && page.data.hasNext ? page.data.nextCursor : null;
-  const columns = page.state === 'success'
+  const columns = data
     ? [...new Set(entities.flatMap(entity => entity.properties.map(property => property.name)))].sort()
     : sort.name === '__key__' ? [] : [sort.name];
   const allSelected = entities.length > 0 && entities.every(entity => selected.has(entity.key));
@@ -75,7 +87,7 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
   }
 
   return (
-    <section className="entities" aria-label="Entity list" aria-busy={page.state === 'loading'}>
+    <section className="entities" aria-label="Entity list" aria-busy={busy}>
       <div className="toolbar">
         <div>
           <h2>{kind}</h2>
@@ -83,7 +95,7 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
         </div>
         <div className="controls">
           <label htmlFor="page-size">Rows per page</label>
-          <select id="page-size" value={limit} onChange={event => {
+          <select id="page-size" disabled={busy} value={limit} onChange={event => {
             onLimitChange(Number(event.target.value) as PageSize);
             dispatch({ type: 'reset' });
           }}>
@@ -91,64 +103,66 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
             <option value={50}>50</option>
             <option value={100}>100</option>
           </select>
-          <button type="button" onClick={() => dispatch({ type: 'reset' })}>Refresh entities</button>
-          <button type="button" className="danger" disabled={!canDelete || selected.size === 0}
+          <button type="button" disabled={busy} onClick={() => dispatch({ type: 'reset' })}>Refresh entities</button>
+          <button type="button" className="danger" disabled={busy || !canDelete || selected.size === 0}
             onClick={() => setDeletion({ type: 'selected', keys: [...selected] })}>Delete Selected</button>
-          <button type="button" className="danger" disabled={!canDelete}
+          <button type="button" className="danger" disabled={busy || !canDelete}
             onClick={() => setDeletion({ type: 'all' })}>Delete All</button>
         </div>
       </div>
 
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col" className="selection">
-                <input type="checkbox" aria-label="Select all entities on this page"
-                  disabled={entities.length === 0} checked={allSelected}
-                  ref={element => {
-                    if (element) {
-                      element.indeterminate = selected.size > 0 && !allSelected;
-                    }
-                  }}
-                  onChange={event => dispatch({
-                    type: 'selectPage', keys: event.target.checked ? entities.map(entity => entity.key) : [],
-                  })} />
-              </th>
-              {header('__key__', 'Key')}
-              {columns.map(name => header(name, name))}
-            </tr>
-          </thead>
-          <tbody>
-            {entities.map(entity => {
-              const key = keyLabel(entity.keyPath);
-              const properties = new Map(entity.properties.map(property => [property.name, property.value]));
+      <div className="table-area">
+        <div className="table-wrap" inert={busy}>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" className="selection">
+                  <input type="checkbox" aria-label="Select all entities on this page"
+                    disabled={entities.length === 0} checked={allSelected}
+                    ref={element => {
+                      if (element) {
+                        element.indeterminate = selected.size > 0 && !allSelected;
+                      }
+                    }}
+                    onChange={event => dispatch({
+                      type: 'selectPage', keys: event.target.checked ? entities.map(entity => entity.key) : [],
+                    })} />
+                </th>
+                {header('__key__', 'Key')}
+                {columns.map(name => header(name, name))}
+              </tr>
+            </thead>
+            <tbody>
+              {entities.map(entity => {
+                const key = keyLabel(entity.keyPath);
+                const properties = new Map(entity.properties.map(property => [property.name, property.value]));
 
-              return (
-                <tr key={entity.key} data-selected={selected.has(entity.key)} onClick={() => setDetailKey(entity.key)}>
-                  <td className="selection" onClick={event => event.stopPropagation()}>
-                    <input type="checkbox" aria-label={`Select ${key}`} checked={selected.has(entity.key)}
-                      onChange={event => dispatch({ type: 'select', key: entity.key, checked: event.target.checked })} />
-                  </td>
-                  <td className="key-cell"><button type="button" className="entity-key" title={key}>{key}</button></td>
-                  {columns.map(name => <td key={name}>{valueLabel(properties.get(name))}</td>)}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {page.state === 'loading' && <p className="notice" role="status">Loading entities…</p>}
-        {page.state === 'error' && <p className="notice error" role="alert">{page.message}</p>}
-        {page.state === 'success' && entities.length === 0 && (
-          <p className="notice">{sort.name === '__key__' ? 'No entities found.' : 'No entities found for this sort.'}</p>
-        )}
+                return (
+                  <tr key={entity.key} data-selected={selected.has(entity.key)} onClick={() => setDetailKey(entity.key)}>
+                    <td className="selection" onClick={event => event.stopPropagation()}>
+                      <input type="checkbox" aria-label={`Select ${key}`} checked={selected.has(entity.key)}
+                        onChange={event => dispatch({ type: 'select', key: entity.key, checked: event.target.checked })} />
+                    </td>
+                    <td className="key-cell"><button type="button" className="entity-key" title={key}>{key}</button></td>
+                    {columns.map(name => <td key={name}>{valueLabel(properties.get(name))}</td>)}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {page.state === 'error' && <p className="notice error" role="alert">{page.message}</p>}
+          {page.state === 'success' && entities.length === 0 && (
+            <p className="notice">{sort.name === '__key__' ? 'No entities found.' : 'No entities found for this sort.'}</p>
+          )}
+        </div>
+        {busy && <Loading />}
       </div>
 
       <nav className="pagination" aria-label="Entity pages">
-        <button type="button" disabled={cursors.length === 1}
+        <button type="button" disabled={busy || cursors.length === 1}
           onClick={() => dispatch({ type: 'previous' })}>Previous</button>
         <span aria-live="polite">Page {cursors.length}</span>
-        <button type="button" disabled={nextCursor === null}
+        <button type="button" disabled={busy || nextCursor === null}
           onClick={() => { if (nextCursor !== null) dispatch({ type: 'next', cursor: nextCursor }); }}>Next</button>
       </nav>
       {detailKey !== undefined && (
