@@ -23,10 +23,10 @@ type consoleStore interface {
 }
 
 func NewHandler(httpAddr string, store consoleStore) http.Handler {
-	return NewDevelopmentHandler(httpAddr, "", store)
+	return NewHandlerWithPorts(httpAddr, "", "", store)
 }
 
-func NewDevelopmentHandler(httpAddr, devHTTPAddr string, store consoleStore) http.Handler {
+func NewHandlerWithPorts(httpAddr, devHTTPAddr, consolePort string, store consoleStore) http.Handler {
 	bindHost, bindPort, err := net.SplitHostPort(httpAddr)
 	devHost, devPort, _ := net.SplitHostPort(devHTTPAddr)
 
@@ -102,7 +102,10 @@ func NewDevelopmentHandler(httpAddr, devHTTPAddr string, store consoleStore) htt
 		direct := port == bindPort && allowedHost(host, bindHost)
 		development := net.ParseIP(devHost).IsLoopback() && host == devHost && port == devPort
 
-		if !ok || (!direct && !development) {
+		published := consolePort != "" && port == consolePort &&
+			(host == "127.0.0.1" || strings.EqualFold(host, "localhost"))
+
+		if !ok || (!direct && !development && !published) {
 			writeError(w, http.StatusBadRequest, INVALIDARGUMENT, "Invalid Host.")
 			return
 		}

@@ -119,7 +119,7 @@ func TestDevelopmentRequestAuthority(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			handler := NewDevelopmentHandler("127.0.0.1:8080", tt.developmentAddr, connectionProbe{
+			handler := NewHandlerWithPorts("127.0.0.1:8080", tt.developmentAddr, "", connectionProbe{
 				probe: func(context.Context) error {
 					if tt.want != http.StatusOK {
 						t.Fatal("invalid request reached the emulator probe")
@@ -136,6 +136,46 @@ func TestDevelopmentRequestAuthority(t *testing.T) {
 
 			if response.Code != tt.want {
 				t.Fatalf("status = %d, want %d", response.Code, tt.want)
+			}
+		})
+	}
+}
+
+func TestComposeHostAndOrigin(t *testing.T) {
+	store := connectionProbe{probe: func(context.Context) error { return nil }}
+
+	for _, port := range []string{"8080", "8092"} {
+		t.Run(port, func(t *testing.T) {
+			handler := NewHandlerWithPorts("0.0.0.0:8080", "", port, store)
+			ip := "127.0.0.1:" + port
+			local := "localhost:" + port
+
+			for _, tt := range []struct {
+				host, origin string
+				want         int
+			}{
+				{ip, "", 200},
+				{local, "", 200},
+				{ip, "http://" + ip, 200},
+				{local, "http://" + local, 200},
+				{local, "http://" + ip, 400},
+				{ip, "http://" + local, 400},
+				{"example.org:" + port, "", 400},
+				{"localhost:8093", "", 400},
+			} {
+				request := httptest.NewRequest("GET", "/api/status", nil)
+				request.Host = tt.host
+
+				if tt.origin != "" {
+					request.Header.Set("Origin", tt.origin)
+				}
+
+				response := httptest.NewRecorder()
+				handler.ServeHTTP(response, request)
+
+				if response.Code != tt.want {
+					t.Errorf("Host %q Origin %q: got %d, want %d", tt.host, tt.origin, response.Code, tt.want)
+				}
 			}
 		})
 	}
