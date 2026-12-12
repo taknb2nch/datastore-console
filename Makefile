@@ -2,22 +2,26 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 
 IMAGE ?= datastore-console:local
+VERSION ?= $(shell git tag --points-at HEAD --sort=-version:refname 2>/dev/null | grep -E '^v[0-9]+[.][0-9]+[.][0-9]+$$' | sed -n '1p' || echo dev)
 TEST_EMULATOR_IMAGE ?= gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
 
-.PHONY: generate build dev test docker clean test-emulator test-emulator-host review
+.PHONY: generate build version dev test docker clean test-emulator test-emulator-host review
 
 generate:
 	cd backend && go tool oapi-codegen -config ../openapi/oapi-codegen.yaml ../openapi/openapi.yaml
 	npm --prefix frontend run generate
 
+version:
+	@printf '%s\n' "$(VERSION)"
+
 build:
 	npm --prefix frontend run build
 	rm -rf backend/web/dist
 	cp -R frontend/dist backend/web/dist
-	cd backend && CGO_ENABLED=0 go build -tags embed_ui -o ../bin/datastore-console ./cmd/datastore-console
+	cd backend && CGO_ENABLED=0 go build -tags embed_ui -ldflags "-X datastore-console/backend/api.version=$(VERSION)" -o ../bin/datastore-console ./cmd/datastore-console
 
 docker:
-	docker build -t $(IMAGE) .
+	docker build --build-arg VERSION="$(VERSION)" -t $(IMAGE) .
 
 clean:
 	rm -rf frontend/dist backend/web/dist

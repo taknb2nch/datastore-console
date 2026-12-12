@@ -16,6 +16,8 @@ import (
 const statusTimeout = 3 * time.Second
 const maxJSONBytes = 8 << 20
 
+var version = "dev"
+
 type consoleStore interface {
 	queryStore
 	entityStore
@@ -40,11 +42,12 @@ func NewHandlerWithPorts(httpAddr, devHTTPAddr, consolePort string, store consol
 		ctx, cancel := context.WithTimeout(r.Context(), statusTimeout)
 		defer cancel()
 
-		result := Status{Connected: true}
+		result := Status{Connected: true, Version: version}
 
 		if err := store.CheckConnection(ctx); err != nil {
 			message := "Could not connect to the Datastore emulator: " + err.Error()
-			result = Status{Connected: false, Message: &message}
+			result.Connected = false
+			result.Message = &message
 		}
 
 		w.Header().Set("Cache-Control", "no-store")

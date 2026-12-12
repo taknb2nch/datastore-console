@@ -106,7 +106,10 @@ services:
     stop_grace_period: 2m
   console:
     image: datastore-console:local
-    build: .
+    build:
+      context: .
+      args:
+        VERSION: ${VERSION:-dev}
     environment:
       DATASTORE_EMULATOR_HOST: firestore:8081
       DATASTORE_PROJECT_ID: ${DATASTORE_PROJECT_ID:-datastore-console-local}

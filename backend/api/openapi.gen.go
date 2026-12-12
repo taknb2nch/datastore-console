@@ -273,6 +273,9 @@ type PropertyType string
 type Status struct {
 	Connected bool    `json:"connected"`
 	Message   *string `json:"message,omitempty"`
+
+	// Version Explicit build version, exact release tag, or dev.
+	Version string `json:"version"`
 }
 
 // Cursor defines model for Cursor.

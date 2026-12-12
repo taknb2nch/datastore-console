@@ -35,6 +35,10 @@ func TestStatus(t *testing.T) {
 			t.Fatal(err)
 		}
 
+		if result.Version != "dev" {
+			t.Fatalf("version = %q, want dev", result.Version)
+		}
+
 		if result.Connected != (probeErr == nil) {
 			t.Fatalf("connected = %v for probe error %v", result.Connected, probeErr)
 		}
