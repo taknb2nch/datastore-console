@@ -56,10 +56,9 @@ export function App() {
         <aside aria-label="Namespace and Kinds">
           <button type="button" className="panel-toggle" aria-controls="navigation" aria-expanded={panelOpen}
             aria-label={panelOpen ? 'Hide sidebar' : 'Show sidebar'} onClick={() => setPanelOpen(open => !open)}>
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-              <rect x="1.5" y="3" width="17" height="14" rx="2" />
-              <path d="M7 3v14" />
-              <path d={panelOpen ? 'M14 7l-3 3 3 3' : 'M11 7l3 3-3 3'} />
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+              strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={panelOpen ? 'M10 4L6 8l4 4' : 'M6 4l4 4-4 4'} />
             </svg>
           </button>
           <div id="navigation" hidden={!panelOpen}>

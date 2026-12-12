@@ -57,9 +57,7 @@ aside h2 { margin: 1.25rem 0 .5rem; }
   top: 1rem;
   right: 1rem;
   display: flex;
-  padding: 3px;
-  border-color: transparent;
-  color: var(--muted);
+  padding: 5px;
 }
 .collapsed .panel-toggle { right: 50%; transform: translateX(50%); }
 .namespace label { padding-right: 2rem; }
