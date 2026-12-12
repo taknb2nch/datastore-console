@@ -62,6 +62,12 @@ Go 標準の `net/http` と `embed` を使用する。フロントエンドは R
 - 接続状態は実際の Datastore API 呼び出しで確認する。接続失敗時は UI にエラーを表示し、再取得で復旧できるようにする。
 - 正常終了時は HTTP サーバーと Datastore クライアントを閉じる。
 
+### 3.1 Compose の公開ポート変更時の Host 検証
+
+コンテナの待受ポート 8080 では `localhost` を許可しているが、公開ポートを変更すると `DEV_HTTP_ADDR` の IP との完全一致が必要になり、`localhost:8092` などが拒否される。
+
+Phase 8 では Compose の公開先と Vite のプロキシ設定を区別し、Compose の公開ポートで設定済みの `127.0.0.1` に加えて `localhost` を許可する。直接起動と Vite の Host 検証、Origin 検証、ポートの公開範囲は維持する。README に両方の URL を記載する。
+
 ## 4. REST API
 
 すべて `/api` 配下とし、JSON を使用する。Namespace のデフォルト値は空文字列で表現する。全件削除の Namespace と Kind、複数 Key、変更内容は JSON body で渡す。それ以外の Namespace と Kind は URL のクエリパラメータで渡す。
@@ -160,6 +166,7 @@ Integer、Double、Timestamp などは API 上の文字列表現を使い、Java
 | 5 | 単一・選択・全件削除 | 対象範囲、分割削除、途中失敗を検証 |
 | 6 | embed、Docker、README、全体テスト | Node.js 不要の単一バイナリ・Docker で動作確認 |
 | 7 | ローカル開発用 Compose の設定と永続化 | 既定値での起動・登録、正常終了後の復元、プロジェクト分離、変更した公開ポートからの接続とコンソール操作、非永続化モードでの再起動時のデータ消失・既存保存データの保持・永続化モードへの復帰を実機で確認 |
+| 8 | Compose の公開ポート変更時の Host 検証を修正 | 8080 と 8092 のそれぞれで、127.0.0.1 と localhost の両方から画面を開き、Refresh で API の成功を確認 |
 
 各 Phase はテストを追加し、完了条件を満たしてからコミットする。実機未確認の項目は未確認と明記する。
 
@@ -175,6 +182,7 @@ Integer、Double、Timestamp などは API 上の文字列表現を使い、Java
 - `phase/5-entity-delete`
 - `phase/6-build-and-release`
 - `phase/7-compose-persistence`
+- `phase/8-console-localhost`
 
 Codex が実装・テスト・コミットを行い、Claude Code が `make review` で読み取り専用レビューを行う。Codex は妥当な指摘を修正し、再テスト・追加コミット・再レビューを行う。レビューは初回を含め最大3回とし、失敗した呼び出しも数える。未解決事項はユーザーに報告する。マージ・プッシュはユーザーのみが行い、次の Phase はユーザーの指示を待つ。Git 操作の詳細は AGENTS.md に従う。
 
@@ -191,6 +199,7 @@ Phase 5 レビューから Phase 6 への持ち越しとして、全件削除に
 ## 8. テスト方針
 
 - Go 単体テスト: 設定検証、Key 復号・対象検証、型変換、int64 境界値、入力検証、Cursor、削除の途中失敗。
+- Phase 8 の HTTP テストでは、Compose の公開ポートを 8080 と 8092 に設定し、それぞれ `127.0.0.1` と `localhost` で Origin なし・同一オリジンの要求が成功することを確認する。両ホスト間で Host と Origin を取り違えた要求、外部ホスト、待受先にも公開先にも該当しないポートは 400 を期待する。既存の Vite プロキシの拒否テストも維持する。
 - HTTP テスト: `httptest` を利用し、正常応答とエラー、対象外 Key、保存時点の型に適合しない編集の拒否、Host・Origin・Content-Type の検証、全件削除時の Namespace 省略と空文字列の区別を確認する。
 - エミュレータ統合テスト: 専用のテストプロジェクト・Namespace を利用し、デフォルト Namespace、祖先 Key、名前 Key、数値 ID、異なる Property 構成、非インデックス値、配列・埋め込み Entity の保持を確認する。
 - 一覧テスト: 0件、25/50/100件ちょうど、複数ページ、最終ページ、Property ソート、欠損 Property、非インデックス Property を確認する。
