@@ -127,16 +127,12 @@ func encodeValue(value any) (PropertyType, any, bool, error) {
 			items = append(items, typedValue{Type: kind, Value: encoded})
 		}
 
-		return PropertyTypeArray, items, false, nil
+		return PropertyTypeArray, items, true, nil
 	case *datastore.Entity:
 		properties, err := encodeProperties(value.Properties)
 
 		if err != nil {
 			return PropertyTypeEmbeddedEntity, nil, false, err
-		}
-
-		for i := range properties {
-			properties[i].Editable = false
 		}
 
 		embedded := embeddedValue{Properties: properties}
@@ -151,7 +147,7 @@ func encodeValue(value any) (PropertyType, any, bool, error) {
 			embedded.Key = &key
 		}
 
-		return PropertyTypeEmbeddedEntity, embedded, false, nil
+		return PropertyTypeEmbeddedEntity, embedded, true, nil
 	default:
 		return "", nil, false, fmt.Errorf("unsupported Datastore value %T", value)
 	}
