@@ -10,3 +10,13 @@ backend/web/dist
 **/.env*
 
 **/datastore-emulator-export/
+
+# Read-only inputs for make version, including annotated and packed tags.
+!Makefile
+!.git/HEAD
+!.git/refs/heads/**
+!.git/refs/tags/**
+!.git/packed-refs
+!.git/objects/??/**
+!.git/objects/pack/*.pack
+!.git/objects/pack/*.idx
