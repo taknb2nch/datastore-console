@@ -5,6 +5,7 @@ import { EntityList } from './components/EntityList';
 import type { PageSize } from './components/entityListState';
 
 export function App() {
+  const [panelOpen, setPanelOpen] = useState(true);
   const [revision, setRevision] = useState(0);
   const [namespaceRevision, setNamespaceRevision] = useState(0);
   const [limit, setLimit] = useState<PageSize>(50);
@@ -40,7 +41,16 @@ export function App() {
   return (
     <>
       <header className="app-header">
-        <h1>Datastore Console</h1>
+        <div className="controls">
+          <button type="button" className="panel-toggle" aria-controls="navigation" aria-expanded={panelOpen}
+            aria-label={panelOpen ? 'Hide sidebar' : 'Show sidebar'} onClick={() => setPanelOpen(open => !open)}>
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+              <rect x="1.5" y="3" width="17" height="14" rx="2" />
+              <path d="M7 3v14" />
+            </svg>
+          </button>
+          <h1>Datastore Console</h1>
+        </div>
         <div className="controls">
           <span className="connection" data-connected={connected} role="status">{statusLabel}</span>
           <button type="button" onClick={() => {
@@ -51,8 +61,8 @@ export function App() {
       </header>
       {statusMessage && <p className="connection-error error" role="alert">{statusMessage}</p>}
       {deleteError && <p className="connection-error error" role="alert">{deleteError}</p>}
-      <main>
-        <aside aria-label="Namespace and Kinds">
+      <main className={panelOpen ? undefined : 'collapsed'}>
+        <aside id="navigation" hidden={!panelOpen} aria-label="Namespace and Kinds">
           <div className="namespace">
             <label htmlFor="namespace">Namespace</label>
             <select id="namespace" value={namespace} disabled={namespaces.state !== 'success'} onChange={event => {

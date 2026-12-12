@@ -3,6 +3,7 @@ import { patchEntity, readURL } from '../api/client';
 import type { components } from '../api/openapi.gen';
 import { useRead } from '../api/useRead';
 import { keyLabel, valueLabel } from './entityLabels';
+import { inputError } from './propertyValidation';
 
 type Property = components['schemas']['Property'];
 type Draft = string | boolean;
@@ -32,16 +33,36 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, on
   }, []);
 
   const properties = result.state === 'success' ? result.data.properties : [];
+  const errors = new Map<string, string>();
+
   const changes = properties.flatMap(property => {
     const value = drafts.get(property.name);
 
-    return value !== undefined && value !== property.value ? [{ name: property.name, value }] : [];
+    if (value === undefined || value === property.value) {
+      return [];
+    }
+
+    const message = inputError(property, value);
+
+    if (message) {
+      errors.set(property.name, message);
+    }
+
+    return [{ name: property.name, value }];
   });
+
+  const canSave = result.state === 'success' && !pending && errors.size === 0;
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (saving.current || changes.length === 0) {
+    if (saving.current || !canSave) {
+      return;
+    }
+
+    if (changes.length === 0) {
+      onClose();
+
       return;
     }
 
@@ -105,8 +126,8 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, on
         {result.state === 'error' && <p className="error" role="alert">{result.message}</p>}
         {result.state === 'success' && properties.length === 0 && <p>No properties.</p>}
         {properties.length > 0 && (
-          <fieldset disabled={pending} aria-label="Properties">
-            <div className="table-wrap">
+          <div className="table-wrap">
+            <fieldset disabled={pending} aria-label="Properties">
               <table>
                 <thead>
                   <tr><th scope="col">Property</th><th scope="col">Type</th><th scope="col">Indexed</th><th scope="col">Value</th></tr>
@@ -117,13 +138,16 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, on
                       <th scope="row"><span>{property.name}</span></th>
                       <td>{property.type}</td>
                       <td>{property.indexed ? 'Yes' : 'No'}</td>
-                      <td>{propertyValue(property)}</td>
+                      <td>
+                        {propertyValue(property)}
+                        {errors.has(property.name) && <p className="error" role="alert">{errors.get(property.name)}</p>}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </div>
-          </fieldset>
+            </fieldset>
+          </div>
         )}
         {error && <p className="error" role="alert">{error}</p>}
         <footer className="controls">
@@ -132,7 +156,7 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, on
             <button type="button" className="danger" disabled={pending}
               onClick={() => onDelete(keyLabel(result.data.keyPath))}>Delete</button>
           )}
-          <button type="submit" disabled={pending || changes.length === 0}>Save</button>
+          <button type="submit" disabled={!canSave}>Save</button>
           {pending && <span role="status">Saving…</span>}
         </footer>
       </form>

@@ -68,7 +68,7 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
     return (
       <th scope="col" key={name} aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined}>
         <button className="sort" type="button" onClick={() => dispatch({ type: 'sort', name })}>
-          {label}{active && <span aria-hidden="true">{sort.direction === 'asc' ? ' ↑' : ' ↓'}</span>}
+          <span title={label}>{label}</span>{active && <span aria-hidden="true">{sort.direction === 'asc' ? ' ↑' : ' ↓'}</span>}
         </button>
       </th>
     );
@@ -130,7 +130,7 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
                     <input type="checkbox" aria-label={`Select ${key}`} checked={selected.has(entity.key)}
                       onChange={event => dispatch({ type: 'select', key: entity.key, checked: event.target.checked })} />
                   </td>
-                  <td className="key-cell"><button type="button" className="entity-key">{key}</button></td>
+                  <td className="key-cell"><button type="button" className="entity-key" title={key}>{key}</button></td>
                   {columns.map(name => <td key={name}>{valueLabel(properties.get(name))}</td>)}
                 </tr>
               );
