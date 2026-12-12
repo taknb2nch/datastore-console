@@ -41,16 +41,7 @@ export function App() {
   return (
     <>
       <header className="app-header">
-        <div className="controls">
-          <button type="button" className="panel-toggle" aria-controls="navigation" aria-expanded={panelOpen}
-            aria-label={panelOpen ? 'Hide sidebar' : 'Show sidebar'} onClick={() => setPanelOpen(open => !open)}>
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-              <rect x="1.5" y="3" width="17" height="14" rx="2" />
-              <path d="M7 3v14" />
-            </svg>
-          </button>
-          <h1>Datastore Console</h1>
-        </div>
+        <h1>Datastore Console</h1>
         <div className="controls">
           <span className="connection" data-connected={connected} role="status">{statusLabel}</span>
           <button type="button" onClick={() => {
@@ -62,37 +53,47 @@ export function App() {
       {statusMessage && <p className="connection-error error" role="alert">{statusMessage}</p>}
       {deleteError && <p className="connection-error error" role="alert">{deleteError}</p>}
       <main className={panelOpen ? undefined : 'collapsed'}>
-        <aside id="navigation" hidden={!panelOpen} aria-label="Namespace and Kinds">
-          <div className="namespace">
-            <label htmlFor="namespace">Namespace</label>
-            <select id="namespace" value={namespace} disabled={namespaces.state !== 'success'} onChange={event => {
-              setDeleteError(undefined);
-              setNamespace(event.target.value);
-              setNamespaceRevision(current => current + 1);
-              setKind('');
-            }}>
-              {(namespaces.state === 'success' ? namespaces.data.namespaces : [namespace]).map(name => (
-                <option key={name} value={name}>{name || '(default)'}</option>
-              ))}
-            </select>
+        <aside aria-label="Namespace and Kinds">
+          <button type="button" className="panel-toggle" aria-controls="navigation" aria-expanded={panelOpen}
+            aria-label={panelOpen ? 'Hide sidebar' : 'Show sidebar'} onClick={() => setPanelOpen(open => !open)}>
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+              <rect x="1.5" y="3" width="17" height="14" rx="2" />
+              <path d="M7 3v14" />
+              <path d={panelOpen ? 'M14 7l-3 3 3 3' : 'M11 7l3 3-3 3'} />
+            </svg>
+          </button>
+          <div id="navigation" hidden={!panelOpen}>
+            <div className="namespace">
+              <label htmlFor="namespace">Namespace</label>
+              <select id="namespace" value={namespace} disabled={namespaces.state !== 'success'} onChange={event => {
+                setDeleteError(undefined);
+                setNamespace(event.target.value);
+                setNamespaceRevision(current => current + 1);
+                setKind('');
+              }}>
+                {(namespaces.state === 'success' ? namespaces.data.namespaces : [namespace]).map(name => (
+                  <option key={name} value={name}>{name || '(default)'}</option>
+                ))}
+              </select>
+            </div>
+            {namespaces.state === 'loading' && <p role="status">Loading namespaces…</p>}
+            {namespaces.state === 'error' && <p className="error" role="alert">{namespaces.message}</p>}
+            <h2>Kinds</h2>
+            {namespaceAvailable && kinds.state === 'loading' && <p role="status">Loading kinds…</p>}
+            {kinds.state === 'error' && <p className="error" role="alert">{kinds.message}</p>}
+            {kinds.state === 'success' && (kinds.data.kinds.length === 0 ? <p>No kinds found.</p> : (
+              <ul className="kind-list">
+                {kinds.data.kinds.map(name => (
+                  <li key={name}>
+                    <button type="button" aria-pressed={name === kind} onClick={() => {
+                      setDeleteError(undefined);
+                      setKind(name);
+                    }}>{name}</button>
+                  </li>
+                ))}
+              </ul>
+            ))}
           </div>
-          {namespaces.state === 'loading' && <p role="status">Loading namespaces…</p>}
-          {namespaces.state === 'error' && <p className="error" role="alert">{namespaces.message}</p>}
-          <h2>Kinds</h2>
-          {namespaceAvailable && kinds.state === 'loading' && <p role="status">Loading kinds…</p>}
-          {kinds.state === 'error' && <p className="error" role="alert">{kinds.message}</p>}
-          {kinds.state === 'success' && (kinds.data.kinds.length === 0 ? <p>No kinds found.</p> : (
-            <ul className="kind-list">
-              {kinds.data.kinds.map(name => (
-                <li key={name}>
-                  <button type="button" aria-pressed={name === kind} onClick={() => {
-                    setDeleteError(undefined);
-                    setKind(name);
-                  }}>{name}</button>
-                </li>
-              ))}
-            </ul>
-          ))}
         </aside>
         {kind && (
           <div hidden={!showEntities}>

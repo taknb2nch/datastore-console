@@ -38,15 +38,6 @@ input[type="checkbox"] { accent-color: var(--accent); }
   padding: 1rem 1.5rem;
 }
 .app-header button { color: #182331; }
-.app-header .panel-toggle {
-  display: flex;
-  padding: .4rem;
-  background: transparent;
-  border-color: transparent;
-  color: white;
-}
-.app-header .panel-toggle:hover { background: #31445c; }
-main.collapsed { grid-template-columns: minmax(0, 1fr); }
 .connection { color: #f5ce9f; }
 .connection[data-connected="true"] { color: #a3ebc5; }
 .connection-error { padding: .75rem 1.5rem; background: #fff3ef; }
@@ -58,8 +49,20 @@ main {
   grid-template-columns: minmax(12rem, 17rem) minmax(0, 1fr);
   min-height: calc(100vh - 4.5rem);
 }
-aside { padding: 1.25rem; background: white; border-right: 1px solid var(--border); }
+main.collapsed { grid-template-columns: 3rem minmax(0, 1fr); }
+aside { position: relative; padding: 1.25rem; background: white; border-right: 1px solid var(--border); }
 aside h2 { margin: 1.25rem 0 .5rem; }
+.panel-toggle {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  display: flex;
+  padding: 3px;
+  border-color: transparent;
+  color: var(--muted);
+}
+.collapsed .panel-toggle { right: 50%; transform: translateX(50%); }
+.namespace label { padding-right: 2rem; }
 .namespace { display: grid; gap: .35rem; font-weight: 600; }
 .namespace select { width: 100%; font-weight: normal; }
 .kind-list { margin: 0; padding: 0; list-style: none; }
