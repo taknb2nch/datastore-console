@@ -167,6 +167,7 @@ Integer、Double、Timestamp などは API 上の文字列表現を使い、Java
 | 6 | embed、Docker、README、全体テスト | Node.js 不要の単一バイナリ・Docker で動作確認 |
 | 7 | ローカル開発用 Compose の設定と永続化 | 既定値での起動・登録、正常終了後の復元、プロジェクト分離、変更した公開ポートからの接続とコンソール操作、非永続化モードでの再起動時のデータ消失・既存保存データの保持・永続化モードへの復帰を実機で確認 |
 | 8 | Compose の公開ポート変更時の Host 検証を修正 | 8080 と 8092 のそれぞれで、127.0.0.1 と localhost の両方から画面を開き、Refresh で API の成功を確認 |
+| 9 | Entity 一覧の1行表示、左ペイン開閉、詳細・編集の拡大と操作ボタン固定、未変更時の Save をフロントエンドのみで実装 | Chromium で多数の Property、長い Key・名前・複数行の値、スクロール、開閉時の状態保持、編集・無変更保存・削除・ページ移動・ソートを確認し、一覧と詳細を撮影 |
 
 各 Phase はテストを追加し、完了条件を満たしてからコミットする。実機未確認の項目は未確認と明記する。
 
@@ -183,6 +184,7 @@ Integer、Double、Timestamp などは API 上の文字列表現を使い、Java
 - `phase/6-build-and-release`
 - `phase/7-compose-persistence`
 - `phase/8-console-localhost`
+- `phase/9-entity-ui`
 
 Codex が実装・テスト・コミットを行い、Claude Code が `make review` で読み取り専用レビューを行う。Codex は妥当な指摘を修正し、再テスト・追加コミット・再レビューを行う。レビューは初回を含め最大3回とし、失敗した呼び出しも数える。未解決事項はユーザーに報告する。マージ・プッシュはユーザーのみが行い、次の Phase はユーザーの指示を待つ。Git 操作の詳細は AGENTS.md に従う。
 
