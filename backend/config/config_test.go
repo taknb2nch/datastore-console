@@ -51,6 +51,7 @@ func TestLoad(t *testing.T) {
 }
 
 func TestDevelopmentAddress(t *testing.T) {
+	t.Setenv("CONSOLE_PORT", "")
 	t.Setenv("DATASTORE_EMULATOR_HOST", "127.0.0.1:18081")
 	t.Setenv("DATASTORE_PROJECT_ID", "datastore-console-test")
 	t.Setenv("HTTP_ADDR", "")
@@ -76,6 +77,8 @@ func TestDevelopmentAddress(t *testing.T) {
 }
 
 func TestConsolePort(t *testing.T) {
+	t.Setenv("DEV_HTTP_ADDR", "")
+	t.Setenv("HTTP_ADDR", "")
 	t.Setenv("DATASTORE_EMULATOR_HOST", "127.0.0.1:18081")
 	t.Setenv("DATASTORE_PROJECT_ID", "datastore-console-test")
 	t.Setenv("CONSOLE_PORT", "8092")

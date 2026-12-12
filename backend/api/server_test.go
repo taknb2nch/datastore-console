@@ -144,9 +144,14 @@ func TestDevelopmentRequestAuthority(t *testing.T) {
 func TestComposeHostAndOrigin(t *testing.T) {
 	store := connectionProbe{probe: func(context.Context) error { return nil }}
 
-	for _, port := range []string{"8080", "8092"} {
-		t.Run(port, func(t *testing.T) {
-			handler := NewHandlerWithPorts("0.0.0.0:8080", "", port, store)
+	for _, setup := range []struct{ bind, published string }{
+		{"8080", "8080"},
+		{"8080", "8092"},
+		{"8081", "8080"}, // Exercise the published port independently of the listener.
+	} {
+		t.Run(setup.bind+"-to-"+setup.published, func(t *testing.T) {
+			port := setup.published
+			handler := NewHandlerWithPorts("0.0.0.0:"+setup.bind, "", port, store)
 			ip := "127.0.0.1:" + port
 			local := "localhost:" + port
 
@@ -160,6 +165,8 @@ func TestComposeHostAndOrigin(t *testing.T) {
 				{local, "http://" + local, 200},
 				{local, "http://" + ip, 400},
 				{ip, "http://" + local, 400},
+				{local, "https://" + local, 400},
+				{local, "http://localhost:8093", 400},
 				{"example.org:" + port, "", 400},
 				{"localhost:8093", "", 400},
 			} {
