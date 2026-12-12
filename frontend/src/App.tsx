@@ -38,6 +38,9 @@ export function App() {
     setKind('');
   }
 
+  const version = status.state === 'success' ? status.data.version
+    : status.state === 'loading' ? status.previous?.version : undefined;
+
   const connected = status.state === 'success' && status.data.connected;
   const statusLabel = status.state === 'loading' ? 'Checking connection…' : connected ? 'Connected' : 'Disconnected';
   const statusMessage = status.state === 'error' ? status.message
@@ -53,7 +56,7 @@ export function App() {
       <header className="app-header">
         <div className="app-title">
           <h1>Datastore Console</h1>
-          {status.state === 'success' && <span className="version">{status.data.version}</span>}
+          {version && <span className="version">{version}</span>}
         </div>
         <div className="controls">
           <span className="connection" data-connected={connected} role="status">{statusLabel}</span>
