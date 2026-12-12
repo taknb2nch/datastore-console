@@ -5,6 +5,7 @@ import { EntityList } from './components/EntityList';
 import type { PageSize } from './components/entityListState';
 
 export function App() {
+  const [panelOpen, setPanelOpen] = useState(true);
   const [revision, setRevision] = useState(0);
   const [namespaceRevision, setNamespaceRevision] = useState(0);
   const [limit, setLimit] = useState<PageSize>(50);
@@ -51,38 +52,47 @@ export function App() {
       </header>
       {statusMessage && <p className="connection-error error" role="alert">{statusMessage}</p>}
       {deleteError && <p className="connection-error error" role="alert">{deleteError}</p>}
-      <main>
+      <main className={panelOpen ? undefined : 'collapsed'}>
         <aside aria-label="Namespace and Kinds">
-          <div className="namespace">
-            <label htmlFor="namespace">Namespace</label>
-            <select id="namespace" value={namespace} disabled={namespaces.state !== 'success'} onChange={event => {
-              setDeleteError(undefined);
-              setNamespace(event.target.value);
-              setNamespaceRevision(current => current + 1);
-              setKind('');
-            }}>
-              {(namespaces.state === 'success' ? namespaces.data.namespaces : [namespace]).map(name => (
-                <option key={name} value={name}>{name || '(default)'}</option>
-              ))}
-            </select>
+          <button type="button" className="panel-toggle" aria-controls="navigation" aria-expanded={panelOpen}
+            aria-label={panelOpen ? 'Hide sidebar' : 'Show sidebar'} onClick={() => setPanelOpen(open => !open)}>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor"
+              strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d={panelOpen ? 'M10 4L6 8l4 4' : 'M6 4l4 4-4 4'} />
+            </svg>
+          </button>
+          <div id="navigation" hidden={!panelOpen}>
+            <div className="namespace">
+              <label htmlFor="namespace">Namespace</label>
+              <select id="namespace" value={namespace} disabled={namespaces.state !== 'success'} onChange={event => {
+                setDeleteError(undefined);
+                setNamespace(event.target.value);
+                setNamespaceRevision(current => current + 1);
+                setKind('');
+              }}>
+                {(namespaces.state === 'success' ? namespaces.data.namespaces : [namespace]).map(name => (
+                  <option key={name} value={name}>{name || '(default)'}</option>
+                ))}
+              </select>
+            </div>
+            {namespaces.state === 'loading' && <p role="status">Loading namespaces…</p>}
+            {namespaces.state === 'error' && <p className="error" role="alert">{namespaces.message}</p>}
+            <h2>Kinds</h2>
+            {namespaceAvailable && kinds.state === 'loading' && <p role="status">Loading kinds…</p>}
+            {kinds.state === 'error' && <p className="error" role="alert">{kinds.message}</p>}
+            {kinds.state === 'success' && (kinds.data.kinds.length === 0 ? <p>No kinds found.</p> : (
+              <ul className="kind-list">
+                {kinds.data.kinds.map(name => (
+                  <li key={name}>
+                    <button type="button" aria-pressed={name === kind} onClick={() => {
+                      setDeleteError(undefined);
+                      setKind(name);
+                    }}>{name}</button>
+                  </li>
+                ))}
+              </ul>
+            ))}
           </div>
-          {namespaces.state === 'loading' && <p role="status">Loading namespaces…</p>}
-          {namespaces.state === 'error' && <p className="error" role="alert">{namespaces.message}</p>}
-          <h2>Kinds</h2>
-          {namespaceAvailable && kinds.state === 'loading' && <p role="status">Loading kinds…</p>}
-          {kinds.state === 'error' && <p className="error" role="alert">{kinds.message}</p>}
-          {kinds.state === 'success' && (kinds.data.kinds.length === 0 ? <p>No kinds found.</p> : (
-            <ul className="kind-list">
-              {kinds.data.kinds.map(name => (
-                <li key={name}>
-                  <button type="button" aria-pressed={name === kind} onClick={() => {
-                    setDeleteError(undefined);
-                    setKind(name);
-                  }}>{name}</button>
-                </li>
-              ))}
-            </ul>
-          ))}
         </aside>
         {kind && (
           <div hidden={!showEntities}>

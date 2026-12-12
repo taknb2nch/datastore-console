@@ -3,6 +3,7 @@ import { patchEntity, readURL } from '../api/client';
 import type { components } from '../api/openapi.gen';
 import { useRead } from '../api/useRead';
 import { keyLabel, valueLabel } from './entityLabels';
+import { saveState } from './propertyValidation';
 
 type Property = components['schemas']['Property'];
 type Draft = string | boolean;
@@ -32,16 +33,18 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, on
   }, []);
 
   const properties = result.state === 'success' ? result.data.properties : [];
-  const changes = properties.flatMap(property => {
-    const value = drafts.get(property.name);
-
-    return value !== undefined && value !== property.value ? [{ name: property.name, value }] : [];
-  });
+  const { changes, errors, canSave } = saveState(properties, drafts, result.state === 'success', pending);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (saving.current || changes.length === 0) {
+    if (saving.current || !canSave) {
+      return;
+    }
+
+    if (changes.length === 0) {
+      onClose();
+
       return;
     }
 
@@ -69,7 +72,7 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, on
 
     if (property.editable && property.type === 'Boolean' && typeof value === 'boolean') {
       return (
-        <select aria-label={property.name} value={String(value)} onChange={event => edit(event.target.value === 'true')}>
+        <select aria-label={property.name} aria-invalid={errors.has(property.name)} value={String(value)} onChange={event => edit(event.target.value === 'true')}>
           <option value="true">true</option>
           <option value="false">false</option>
         </select>
@@ -78,10 +81,10 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, on
 
     if (property.editable && typeof value === 'string') {
       if (property.type === 'String') {
-        return <textarea aria-label={property.name} value={value} rows={2} onChange={event => edit(event.target.value)} />;
+        return <textarea aria-label={property.name} aria-invalid={errors.has(property.name)} value={value} rows={2} onChange={event => edit(event.target.value)} />;
       }
 
-      return <input aria-label={property.name} value={value} onChange={event => edit(event.target.value)} />;
+      return <input aria-label={property.name} aria-invalid={errors.has(property.name)} value={value} onChange={event => edit(event.target.value)} />;
     }
 
     return <pre>{valueLabel(value)}</pre>;
@@ -105,8 +108,8 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, on
         {result.state === 'error' && <p className="error" role="alert">{result.message}</p>}
         {result.state === 'success' && properties.length === 0 && <p>No properties.</p>}
         {properties.length > 0 && (
-          <fieldset disabled={pending} aria-label="Properties">
-            <div className="table-wrap">
+          <div className="table-wrap">
+            <fieldset disabled={pending} aria-label="Properties">
               <table>
                 <thead>
                   <tr><th scope="col">Property</th><th scope="col">Type</th><th scope="col">Indexed</th><th scope="col">Value</th></tr>
@@ -117,13 +120,16 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, on
                       <th scope="row"><span>{property.name}</span></th>
                       <td>{property.type}</td>
                       <td>{property.indexed ? 'Yes' : 'No'}</td>
-                      <td>{propertyValue(property)}</td>
+                      <td>
+                        {propertyValue(property)}
+                        {errors.has(property.name) && <p className="error" role="status">{errors.get(property.name)}</p>}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </div>
-          </fieldset>
+            </fieldset>
+          </div>
         )}
         {error && <p className="error" role="alert">{error}</p>}
         <footer className="controls">
@@ -132,7 +138,7 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, on
             <button type="button" className="danger" disabled={pending}
               onClick={() => onDelete(keyLabel(result.data.keyPath))}>Delete</button>
           )}
-          <button type="submit" disabled={pending || changes.length === 0}>Save</button>
+          <button type="submit" disabled={!canSave}>Save</button>
           {pending && <span role="status">Saving…</span>}
         </footer>
       </form>
