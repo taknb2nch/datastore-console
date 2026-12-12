@@ -98,7 +98,7 @@ Both Datastore settings are checked at startup. Connections use the specified em
 
 The header shows the version returned by `GET /api/status`. For `make build`, `make docker`, `docker build` and Docker Compose, an explicit `VERSION` takes priority. Otherwise, `make version` selects the highest `vX.Y.Z` tag pointing directly at HEAD, or `dev` if no matching tag or Git metadata is available. Go embeds the value at link time. Running the binary requires no Git. `make dev` uses `dev`.
 
-Build from the repository root with BuildKit. The builder reads Git refs and objects (including repository history) through a read-only mount. Use a trusted builder. Git configuration and credentials are excluded, and only the executable enters the final image. For source archives or linked worktrees without a local Git object database, pass `VERSION` explicitly.
+Build from the repository root with BuildKit. The builder reads Git refs and objects (including repository history) through a read-only mount. Use a trusted builder. The builder uses Git and Make from the Go build image. The context excludes .git/config, but the object database can contain previously committed secrets. Only the executable enters the final image. For source archives or linked worktrees without a local Git object database, pass `VERSION` explicitly.
 
 If another Compose project uses the prebuilt image, rebuild it here with `make docker`, then run `docker compose up -d --no-build --no-deps console` in that project. Restarting an old container alone does not update its binary.
 

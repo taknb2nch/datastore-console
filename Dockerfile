@@ -13,7 +13,9 @@ COPY backend/ ./
 COPY --from=frontend /src/frontend/dist ./web/dist
 ARG VERSION
 RUN --mount=type=bind,target=/context \
+    --mount=type=cache,target=/root/.cache/go-build \
     version="${VERSION:-$(env -u VERSION make -sC /context version)}" && \
+    version="${version:-dev}" && \
     echo "Building version $version" && \
     CGO_ENABLED=0 go build -tags embed_ui -ldflags "-X datastore-console/backend/api.version=${version}" -o /out/datastore-console ./cmd/datastore-console
 
