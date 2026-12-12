@@ -121,3 +121,8 @@ Install the dependencies with `npm --prefix frontend ci`, set the two Datastore 
 - `make test` runs Go tests, TypeScript type checking, and frontend tests. After `make build`, run `(cd backend && go test -tags embed_ui ./web)` to check embedded asset and API routing.
 - `make test-emulator` starts a disposable Firestore emulator in Datastore mode using Docker. Alternatively start it with a local Google Cloud CLI using `make test-emulator-host`. In a second terminal run `TEST_DATASTORE_EMULATOR_HOST=127.0.0.1:18081 make test` to include the integration tests. Use a dedicated test emulator. The tests write and delete data in project `datastore-console-test`.
 - `make clean` removes the frontend bundles and distribution binary. Generated API bindings stay tracked.
+
+## License
+
+MIT License. See [LICENSE](LICENSE) for details.
+
