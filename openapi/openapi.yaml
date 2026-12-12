@@ -534,9 +534,13 @@ components:
       additionalProperties: false
       required:
       - connected
+      - version
       properties:
         connected: &id002
           type: boolean
+        version:
+          type: string
+          description: Explicit build version, exact release tag, or dev.
         message: *id001
     Namespaces:
       type: object
