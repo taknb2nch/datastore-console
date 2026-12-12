@@ -22,7 +22,7 @@ func Load() (Config, error) {
 		ProjectID:    strings.TrimSpace(os.Getenv("DATASTORE_PROJECT_ID")),
 		HTTPAddr:     strings.TrimSpace(os.Getenv("HTTP_ADDR")),
 		DevHTTPAddr:  strings.TrimSpace(os.Getenv("DEV_HTTP_ADDR")),
-		ConsolePort:  os.Getenv("CONSOLE_PORT"),
+		ConsolePort:  strings.TrimSpace(os.Getenv("COMPOSE_CONSOLE_PORT")),
 	}
 
 	if cfg.ProjectID == "" || cfg.ProjectID == "*detect-project-id*" {
@@ -51,7 +51,7 @@ func Load() (Config, error) {
 
 	if cfg.ConsolePort != "" {
 		if err := validatePort(cfg.ConsolePort); err != nil {
-			return Config{}, fmt.Errorf("CONSOLE_PORT: %w", err)
+			return Config{}, fmt.Errorf("COMPOSE_CONSOLE_PORT: %w", err)
 		}
 	}
 

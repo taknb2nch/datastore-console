@@ -29,7 +29,8 @@ func TestLoad(t *testing.T) {
 			t.Setenv("DATASTORE_PROJECT_ID", tt.project)
 			t.Setenv("HTTP_ADDR", tt.httpAddr)
 			t.Setenv("DEV_HTTP_ADDR", "")
-			t.Setenv("CONSOLE_PORT", "")
+			t.Setenv("COMPOSE_CONSOLE_PORT", "")
+			t.Setenv("CONSOLE_PORT", "invalid")
 
 			cfg, err := Load()
 
@@ -51,7 +52,8 @@ func TestLoad(t *testing.T) {
 }
 
 func TestDevelopmentAddress(t *testing.T) {
-	t.Setenv("CONSOLE_PORT", "")
+	t.Setenv("COMPOSE_CONSOLE_PORT", "")
+	t.Setenv("CONSOLE_PORT", "invalid")
 	t.Setenv("DATASTORE_EMULATOR_HOST", "127.0.0.1:18081")
 	t.Setenv("DATASTORE_PROJECT_ID", "datastore-console-test")
 	t.Setenv("HTTP_ADDR", "")
@@ -81,18 +83,18 @@ func TestConsolePort(t *testing.T) {
 	t.Setenv("HTTP_ADDR", "")
 	t.Setenv("DATASTORE_EMULATOR_HOST", "127.0.0.1:18081")
 	t.Setenv("DATASTORE_PROJECT_ID", "datastore-console-test")
-	t.Setenv("CONSOLE_PORT", "8092")
+	t.Setenv("COMPOSE_CONSOLE_PORT", " 8092 ")
 	cfg, err := Load()
 
 	if err != nil || cfg.ConsolePort != "8092" {
 		t.Fatalf("console port = %q, error = %v", cfg.ConsolePort, err)
 	}
 
-	for _, port := range []string{"0", "65536", "localhost:8092"} {
-		t.Setenv("CONSOLE_PORT", port)
+	for _, port := range []string{"0", "65536", "abc", "localhost:8092"} {
+		t.Setenv("COMPOSE_CONSOLE_PORT", port)
 
-		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "CONSOLE_PORT") {
-			t.Errorf("expected CONSOLE_PORT error for %q, got %v", port, err)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "COMPOSE_CONSOLE_PORT") {
+			t.Errorf("expected COMPOSE_CONSOLE_PORT error for %q, got %v", port, err)
 		}
 	}
 }

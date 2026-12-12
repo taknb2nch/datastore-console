@@ -165,6 +165,7 @@ func TestComposeHostAndOrigin(t *testing.T) {
 				{local, "http://" + local, 200},
 				{local, "http://" + ip, 400},
 				{ip, "http://" + local, 400},
+				{"localhost:" + setup.bind, "", 200},
 				{local, "https://" + local, 400},
 				{local, "http://localhost:8093", 400},
 				{"example.org:" + port, "", 400},
