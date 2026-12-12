@@ -11,7 +11,8 @@ COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 COPY backend/ ./
 COPY --from=frontend /src/frontend/dist ./web/dist
-RUN CGO_ENABLED=0 go build -tags embed_ui -o /out/datastore-console ./cmd/datastore-console
+ARG VERSION=dev
+RUN CGO_ENABLED=0 go build -tags embed_ui -ldflags "-X datastore-console/backend/api.version=${VERSION}" -o /out/datastore-console ./cmd/datastore-console
 
 FROM scratch
 COPY --from=backend /out/datastore-console /datastore-console

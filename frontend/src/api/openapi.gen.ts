@@ -146,6 +146,8 @@ export interface components {
     schemas: {
         Status: {
             connected: boolean;
+            /** @description Explicit build version, exact release tag, or dev. */
+            version: string;
             message?: string;
         };
         Namespaces: {

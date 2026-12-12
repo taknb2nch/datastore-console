@@ -51,7 +51,10 @@ export function App() {
   return (
     <>
       <header className="app-header">
-        <h1>Datastore Console</h1>
+        <div className="app-title">
+          <h1>Datastore Console</h1>
+          {status.state === 'success' && <span className="version">{status.data.version}</span>}
+        </div>
         <div className="controls">
           <span className="connection" data-connected={connected} role="status">{statusLabel}</span>
           <button type="button" disabled={busy} onClick={() => {

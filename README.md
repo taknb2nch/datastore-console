@@ -94,6 +94,20 @@ Open <http://127.0.0.1:8080>.
 
 Both Datastore settings are checked at startup. Connections use the specified emulator endpoint without credentials. The legacy Datastore emulator has best-effort compatibility.
 
+## Build version
+
+The header shows the version returned by `GET /api/status`. For `make build` and `make docker`, an explicit `VERSION` takes priority. Otherwise, `make version` selects the highest `vX.Y.Z` tag pointing directly at HEAD, or `dev` if no matching tag or Git metadata is available. Go embeds the value at link time. Running the binary requires no Git. `make dev` uses `dev`.
+
+Direct Docker and Compose builds default to `dev` because the build context excludes Git metadata. Pass the same value when rebuilding with Compose, or specify a version explicitly.
+
+```sh
+VERSION="$(make version)" docker compose up --build
+make build VERSION=v1.2.3
+make docker VERSION=v1.2.3
+docker build --build-arg VERSION=v1.2.3 -t datastore-console:local .
+VERSION=v1.2.3 docker compose up --build
+```
+
 ## Browse and edit entities
 
 Choose a Namespace and Kind, then click a row to open its details. Use Refresh after writing data from another client. Sorting uses Datastore indexes. Entities without the sort property or with an unindexed value for that property may be absent from the sorted results.
