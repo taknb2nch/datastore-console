@@ -41,6 +41,9 @@ func TestEmulatorEdit(t *testing.T) {
 	key.Namespace = "phase4-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	key.Parent.Namespace = key.Namespace
 	initial := datastore.PropertyList{
+		{Name: "nested", Value: &datastore.Entity{Key: key.Parent, Properties: []datastore.Property{
+			{Name: "values", NoIndex: true, Value: []any{int64(1), time.Date(2026, 1, 1, 0, 0, 0, 123456000, time.UTC), 2.5}},
+		}}},
 		{Name: "label", Value: "before", NoIndex: true},
 		{Name: "dotted.property", Value: int64(5)},
 		{Name: "path\\`", Value: "before"},
@@ -117,7 +120,7 @@ func TestEmulatorEdit(t *testing.T) {
 
 	// A different value outside the mask makes a full-entity replacement observable.
 	payload := append(datastore.PropertyList(nil), initial...)
-	payload[0].Value = "masked update"
+	payload[1].Value = "masked update"
 
 	if err := client.UpdateEntity(ctx, key, payload, []string{"label"}); err != nil {
 		t.Fatal(err)
@@ -136,4 +139,30 @@ func TestEmulatorEdit(t *testing.T) {
 	if res.Code != 400 || !strings.Contains(res.Body.String(), "Expected a String") {
 		t.Fatalf("invalid edit returned %d: %s", res.Code, res.Body)
 	}
+
+	read("PATCH", `{"changes":[{"name":"nested","value":"[[\"values\",\"Array\",[[\"Integer\",\"9223372036854775807\"],[\"Timestamp\",\"2026-01-01T00:00:00.123456Z\"],[\"Double\",\"2.5\"]]]]"}]}`)
+
+	var stored datastore.PropertyList
+
+	if err := client.Get(ctx, key, &stored); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, property := range stored {
+		if property.Name != "nested" {
+			continue
+		}
+
+		nested := property.Value.(*datastore.Entity)
+		want := initial[0].Value.(*datastore.Entity)
+		want.Properties[0].Value.([]any)[0] = int64(9223372036854775807)
+
+		if !nested.Key.Equal(want.Key) || !reflect.DeepEqual(nested.Properties, want.Properties) {
+			t.Fatalf("nested attributes changed: %+v, want %+v", nested, want)
+		}
+
+		return
+	}
+
+	t.Fatal("nested property missing")
 }

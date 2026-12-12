@@ -115,19 +115,21 @@ func encodeValue(value any) (PropertyType, any, bool, error) {
 
 		return PropertyTypeKey, key, false, err
 	case []any:
+		editable := false
 		items := make([]typedValue, 0, len(value))
 
 		for _, item := range value {
-			kind, encoded, _, err := encodeValue(item)
+			kind, encoded, canEdit, err := encodeValue(item)
 
 			if err != nil {
 				return PropertyTypeArray, nil, false, err
 			}
 
+			editable = editable || canEdit
 			items = append(items, typedValue{Type: kind, Value: encoded})
 		}
 
-		return PropertyTypeArray, items, true, nil
+		return PropertyTypeArray, items, editable, nil
 	case *datastore.Entity:
 		properties, err := encodeProperties(value.Properties)
 
@@ -147,7 +149,9 @@ func encodeValue(value any) (PropertyType, any, bool, error) {
 			embedded.Key = &key
 		}
 
-		return PropertyTypeEmbeddedEntity, embedded, true, nil
+		editable := slices.ContainsFunc(properties, func(p Property) bool { return p.Editable })
+
+		return PropertyTypeEmbeddedEntity, embedded, editable, nil
 	default:
 		return "", nil, false, fmt.Errorf("unsupported Datastore value %T", value)
 	}

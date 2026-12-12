@@ -63,7 +63,7 @@ export function saveState(properties: Property[], drafts: ReadonlyMap<string, st
       try {
         const input = JSON.parse(String(value));
 
-        if (JSON.stringify(input) === JSON.stringify(JSON.parse(formattedJSON(property)))) {
+        if (canonicalJSON(input) === canonicalJSON(JSON.parse(formattedJSON(property)))) {
           return [];
         }
 
@@ -87,7 +87,7 @@ export function saveState(properties: Property[], drafts: ReadonlyMap<string, st
   return { changes, errors, canSave };
 }
 
-type Item = Pick<Property, 'type' | 'value' | 'indexed'>;
+type Item = Pick<Property, 'type' | 'value' | 'indexed'> & Partial<Pick<Property, 'editable' | 'name'>>;
 
 export function isContainer(item: Item) {
   return item.type === 'Array' || item.type === 'EmbeddedEntity';
@@ -123,7 +123,7 @@ function structureError(item: Item, input: unknown): string | undefined {
     return invalid;
   }
 
-  const named = new Map(items.map(child => [(child as Property).name, child]));
+  const named = new Map(items.map(child => [child.name, child]));
 
   for (const [index, row] of input.entries()) {
     if (!Array.isArray(row)) {
@@ -133,8 +133,10 @@ function structureError(item: Item, input: unknown): string | undefined {
     const child = item.type === 'Array' ? items[index] : named.get(row[0]);
     named.delete(row[0]);
 
+    const path = child?.name ?? '[' + index + ']';
+
     if (!child || row.length !== prefix(child).length + 1 || row.at(-2) !== child.type) {
-      return invalid;
+      return path + ': ' + invalid;
     }
 
     const value = row.at(-1);
@@ -143,29 +145,39 @@ function structureError(item: Item, input: unknown): string | undefined {
       const error = structureError(child, value);
 
       if (error) {
-        return error;
+        return path + ': ' + error;
       }
 
       continue;
     }
 
-    if (JSON.stringify(value) === JSON.stringify(child.value)) {
+    if (canonicalJSON(value) === canonicalJSON(child.value)) {
       continue;
     }
 
-    if (!['String', 'Integer', 'Double', 'Boolean', 'Timestamp'].includes(child.type)
+    if (child.editable === false || !['String', 'Integer', 'Double', 'Boolean', 'Timestamp'].includes(child.type)
       || (child.type === 'Double' && !Number.isFinite(Number(child.value)))) {
-      return 'Keep read-only values unchanged.';
+      return path + ': Keep read-only values unchanged.';
     }
 
     if (typeof value !== (child.type === 'Boolean' ? 'boolean' : 'string')) {
-      return invalid;
+      return path + ': ' + invalid;
     }
 
     const error = inputError(child, value);
 
     if (error) {
-      return error;
+      return path + ': ' + error;
     }
   }
+}
+
+function canonicalJSON(value: unknown) {
+  return JSON.stringify(value, (_, item) => {
+    if (item && typeof item === 'object' && !Array.isArray(item)) {
+      return Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]));
+    }
+
+    return item;
+  });
 }

@@ -86,6 +86,7 @@ func TestPatchValidation(t *testing.T) {
 				{Name: "text", Value: "prior"},
 				{Name: "bool", Value: false},
 				{Name: "array", Value: []any{"item"}},
+				{Name: "blob", Value: []any{[]byte{1}}},
 				{Name: "nonfinite", Value: math.Inf(1)},
 			}
 
@@ -111,6 +112,8 @@ func TestPatchValidation(t *testing.T) {
 		`{"changes":[{"name":"bool","value":"true"}]}`,
 		`{"changes":[{"name":"text","value":null}]}`,
 		`{"changes":[{"name":"array","value":"item"}]}`,
+		`{"changes":[{"name":"array","value":"[]"}]}`,
+		`{"changes":[{"name":"blob","value":"[[\"Blob\",\"Ag==\"]]"}]}`,
 		`{"changes":[{"name":"nonfinite","value":"1"}]}`,
 	} {
 		res := entityRequest(handler, "PATCH", target, "application/json", body)

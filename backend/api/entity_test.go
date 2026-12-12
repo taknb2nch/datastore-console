@@ -33,7 +33,7 @@ func TestEncodeValue(t *testing.T) {
 		{[]byte{255}, PropertyTypeBlob, false, `"/w=="`},
 		{datastore.GeoPoint{Lat: 1.25, Lng: -1.5}, PropertyTypeGeoPoint, false, `{"latitude":1.25,"longitude":-1.5}`},
 		{key, PropertyTypeKey, false, `{"key":"` + key.Encode() + `","keyPath":[{"kind":"Item","name":"example"}],"namespace":"test"}`},
-		{[]any{}, PropertyTypeArray, true, `[]`},
+		{[]any{}, PropertyTypeArray, false, `[]`},
 		{[]any{nil, int64(3)}, PropertyTypeArray, true, `[{"type":"Null","value":null},{"type":"Integer","value":"3"}]`},
 		{&datastore.Entity{Properties: []datastore.Property{{Name: "text", Value: "value", NoIndex: true}}},
 			PropertyTypeEmbeddedEntity, true, `{"properties":[{"editable":true,"indexed":false,"name":"text","type":"String","value":"value"}]}`},

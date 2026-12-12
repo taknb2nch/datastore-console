@@ -247,3 +247,4 @@ button.danger:not(:disabled) {
   padding: .25rem .5rem;
 }
 .entity-details .json-value { font-family: ui-monospace, monospace; line-height: 1.45; }
+.entity-details summary { cursor: pointer; color: var(--muted); font-size: .85rem; margin-top: .35rem; }

@@ -70,13 +70,21 @@ export function EntityDetails({ namespace, kind, entityKey, onClose, onSaved, on
       setDrafts(current => new Map(current).set(property.name, input));
     }
 
-    if (property.editable && isContainer(property)) {
+    if (isContainer(property)) {
       const json = typeof value === 'string' ? value : formattedJSON(property);
 
       return (
-        <textarea className="json-value" aria-label={property.name} aria-invalid={errors.has(property.name)}
-          spellCheck={false} rows={Math.min(12, json.split('\n').length + 1)}
-          value={json} onChange={event => edit(event.target.value)} />
+        <>
+          <textarea readOnly={!property.editable} className="json-value" aria-label={property.name} aria-invalid={errors.has(property.name)}
+            spellCheck={false} rows={Math.min(12, json.split('\n').length + 1)}
+            value={json} onChange={event => edit(event.target.value)} />
+          {(property.type === 'EmbeddedEntity' || (property.value as Property[]).some(item => item.type === 'EmbeddedEntity')) && (
+            <details>
+              <summary>Original properties and indexes</summary>
+              <pre>{JSON.stringify(property.value, null, 2)}</pre>
+            </details>
+          )}
+        </>
       );
     }
 
