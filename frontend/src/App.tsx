@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { readURL } from './api/client';
 import { useRead } from './api/useRead';
 import { EntityList } from './components/EntityList';
-import type { PageSize } from './components/entityListState';
+import { listViewState, type PageSize } from './components/entityListState';
 
 export function App() {
   const [panelOpen, setPanelOpen] = useState(true);
@@ -18,10 +18,15 @@ export function App() {
   const namespaceAvailable = namespaces.state === 'success' && namespaces.data.namespaces.includes(namespace);
   const kinds = useRead<'/kinds'>(namespaceAvailable ? readURL('/kinds', { namespace }) : null, revision + namespaceRevision);
   const [listLoading, setListLoading] = useState(false);
-  const checking = status.state === 'loading' || namespaces.state === 'loading'
-    || (namespaceAvailable && kinds.state === 'loading');
-  const busy = checking || listLoading;
-  const showEntities = kind !== '' && (namespaceAvailable || namespaces.state === 'loading');
+
+  const { checking, busy, showEntities } = listViewState({
+    statusLoading: status.state === 'loading',
+    namespacesLoading: namespaces.state === 'loading',
+    namespaceAvailable,
+    kindsLoading: kinds.state === 'loading',
+    listLoading,
+    kind,
+  });
 
   if (namespaces.state === 'success' && !namespaceAvailable && namespace !== '') {
     setNamespace('');
@@ -100,7 +105,7 @@ export function App() {
           </div>
         </aside>
         {kind && (
-          <div className="list-panel" hidden={!showEntities}>
+          <div hidden={!showEntities}>
             <EntityList key={JSON.stringify([namespace, kind])} namespace={namespace} kind={kind}
               limit={limit} onLimitChange={setLimit} revision={revision} ready={namespaceAvailable} checking={checking}
               onLoadingChange={setListLoading}

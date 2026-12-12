@@ -16,4 +16,5 @@ test('keep previous rows only as a loading preview until success or error', () =
   const error = { state: 'error' as const, message: 'Failed' };
 
   assert.equal(readResult({ ...completed, result: error }, '/entities', 1), error);
+  assert.deepEqual(readResult({ ...completed, result: error }, '/entities', 2), { state: 'loading', previous: undefined });
 });

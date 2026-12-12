@@ -55,3 +55,20 @@ export function updateList(state: ListState, action: ListAction): ListState {
 function resetPage(state: ListState, cursors: (string | undefined)[] = [undefined]): ListState {
   return { ...state, cursors, selected: new Set(), request: state.request + 1 };
 }
+
+export function listViewState({ statusLoading, namespacesLoading, namespaceAvailable, kindsLoading, listLoading, kind }: {
+  statusLoading: boolean;
+  namespacesLoading: boolean;
+  namespaceAvailable: boolean;
+  kindsLoading: boolean;
+  listLoading: boolean;
+  kind: string;
+}) {
+  const checking = statusLoading || namespacesLoading || (namespaceAvailable && kindsLoading);
+
+  return {
+    checking,
+    busy: checking || listLoading,
+    showEntities: kind !== '' && (namespaceAvailable || namespacesLoading),
+  };
+}

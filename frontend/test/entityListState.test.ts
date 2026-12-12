@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { initialListState, updateList } from '../src/components/entityListState.ts';
+import { initialListState, listViewState, updateList } from '../src/components/entityListState.ts';
 
 test('page changes clear selection and Previous restores the previous cursor', () => {
   const first = updateList(initialListState(), { type: 'select', key: 'first', checked: true });
@@ -37,4 +37,29 @@ test('reset requests a fresh result when the list is already on its first page',
 
   assert.deepEqual(refreshed.cursors, first.cursors);
   assert.equal(refreshed.request, first.request + 1);
+});
+
+test('lock navigation during reads and keep the mounted list during Refresh all', () => {
+  const ready = {
+    statusLoading: false,
+    namespacesLoading: false,
+    namespaceAvailable: true,
+    kindsLoading: false,
+    listLoading: false,
+    kind: 'Member',
+  };
+
+  const initial = { ...ready, namespaceAvailable: false, namespacesLoading: true, kind: '' };
+  const locked = { busy: true, checking: true, showEntities: true };
+
+  assert.deepEqual(listViewState(initial), { ...locked, showEntities: false });
+  assert.deepEqual(listViewState({ ...initial, kind: ready.kind }), locked);
+  assert.deepEqual(listViewState({ ...ready, kindsLoading: true }), locked);
+  assert.deepEqual(listViewState({ ...ready, statusLoading: true }), locked);
+  assert.deepEqual(listViewState({ ...ready, listLoading: true }), { ...locked, checking: false });
+  assert.deepEqual(listViewState(ready), { busy: false, checking: false, showEntities: true });
+
+  const failed = { ...ready, namespaceAvailable: false, kindsLoading: true };
+
+  assert.deepEqual(listViewState(failed), { busy: false, checking: false, showEntities: false });
 });
