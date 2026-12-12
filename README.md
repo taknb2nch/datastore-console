@@ -88,8 +88,8 @@ Open <http://127.0.0.1:8080>.
 | --- | --- |
 | `DATASTORE_EMULATOR_HOST` | Required emulator endpoint as `host:port`, without a URL scheme. |
 | `DATASTORE_PROJECT_ID` | Required explicit project ID. Use the same ID as the emulator and the clients that write its data. |
-| `HTTP_ADDR` | HTTP listener. Defaults to `127.0.0.1:8080` directly and `0.0.0.0:8080` inside the image. Keep Docker port publishing on loopback. For a different host port, set `COMPOSE_CONSOLE_PORT` to the published port. |
-| `COMPOSE_CONSOLE_PORT` | Leave unset for direct startup. Compose passes `CONSOLE_PORT` under this name to allow both `localhost` and `127.0.0.1` on that port. This does not change the listener. |
+| `HTTP_ADDR` | HTTP listener. Defaults to `127.0.0.1:8080` directly and `0.0.0.0:8080` inside the image. Keep Docker port publishing on loopback. |
+| `COMPOSE_CONSOLE_PORT` | Compose sets this automatically from `CONSOLE_PORT`. With `docker run -p 127.0.0.1:9000:8080`, add `-e COMPOSE_CONSOLE_PORT=9000` to allow both `localhost` and `127.0.0.1` on port 9000. Leave unset when running the binary directly. This does not change the listener. |
 | `DEV_HTTP_ADDR` | Optional development setting. Allows requests through the Vite proxy using its browser-facing Host and Origin. It accepts a loopback IP and port only, for example `127.0.0.1:5173`. `make dev` sets it automatically. |
 
 Both Datastore settings are checked at startup. Connections use the specified emulator endpoint without credentials. The legacy Datastore emulator has best-effort compatibility.
