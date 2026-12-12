@@ -61,7 +61,7 @@ aside h2 { margin: 1.25rem 0 .5rem; }
 }
 .collapsed .panel-toggle { right: 50%; transform: translateX(50%); }
 .namespace label { padding-right: 2rem; }
-.namespace { display: grid; gap: .35rem; font-weight: 600; }
+.namespace { display: grid; gap: 13px; font-weight: 600; }
 .namespace select { width: 100%; font-weight: normal; }
 .kind-list { margin: 0; padding: 0; list-style: none; }
 .kind-list button {
