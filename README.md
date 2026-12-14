@@ -4,18 +4,32 @@ A web console for browsing, editing, and deleting data in a local Firestore emul
 
 ## Run with Docker Compose
 
-With Docker and the Compose plugin installed, start both services from the repository root.
+Install Docker with Compose and Linux container support on Windows, macOS, or Linux. Download [compose.yaml](compose.yaml) into a dedicated directory and run the following command there. Docker selects the console image for your CPU (amd64 or arm64). The Google emulator image has its own platform requirements. No Go, Node.js, make, or GHCR login is required.
 
 ```sh
-docker compose up --build -d
+docker compose up -d
 ```
 
 Open <http://127.0.0.1:8080> or <http://localhost:8080>. If the emulator is still starting or restoring data, wait for it to start and use **Refresh** in the console.
 
-Compose uses these defaults for unset variables. Empty values use the defaults for all settings except `DATASTORE_PERSISTENCE`. To customize them, copy `.env.example` to `.env` and edit the values. Variables exported in your shell take precedence over `.env`.
+To update the published images, run these commands in the same directory:
+
+```sh
+docker compose pull
+docker compose up -d
+```
+
+To pin a published version, create a plain text file named `.env` next to `compose.yaml` with the following line (replace the example with an available tag), then run the same two commands. Remove the line to follow `latest` again.
+
+```dotenv
+CONSOLE_IMAGE=ghcr.io/taknb2nch/datastore-console:v0.4.2
+```
+
+Compose uses these defaults for unset variables. Empty values use the defaults for all settings except `DATASTORE_PERSISTENCE`. To customize them, copy [`.env.example`](.env.example) to `.env` and edit the values. Variables exported in your shell take precedence over `.env`.
 
 | Environment variable | Default | Description |
 | --- | --- | --- |
+| `CONSOLE_IMAGE` | `ghcr.io/taknb2nch/datastore-console:latest` | Console image and tag. |
 | `DATASTORE_PROJECT_ID` | `datastore-console-local` | Project ID shared by the emulator, console, and host applications. Use lowercase letters, digits, and hyphens, starting with a letter or digit. |
 | `DATASTORE_DATA_DIR` | `./data` | Host directory for emulator data. Relative paths are resolved from the Compose file's directory. |
 | `DATASTORE_PERSISTENCE` | `true` | Enables persistence with `true` or runs in memory with `false`. The emulator rejects other values, including an empty value. |
@@ -46,14 +60,14 @@ During operation the emulator holds changes in memory. A forced kill, host crash
 
 ## Run only the console image
 
-To use only the console image with an existing emulator, build it with `make docker` or `docker build -t datastore-console:local .`. Set the endpoint and project ID to match that emulator. For example, if the emulator is reachable from the container at `host.docker.internal:8081`:
+To use only the console image with an existing emulator, use the public image. Set the endpoint and project ID to match that emulator. For example, if the emulator is reachable from the container at `host.docker.internal:8081`:
 
 ```sh
 docker run --rm --add-host=host.docker.internal:host-gateway \
   -p 127.0.0.1:8080:8080 \
   -e DATASTORE_EMULATOR_HOST=host.docker.internal:8081 \
   -e DATASTORE_PROJECT_ID=your-local-project \
-  datastore-console:local
+  ghcr.io/taknb2nch/datastore-console:latest
 ```
 
 The emulator must listen on an address reachable from the Docker network. For an emulator on a shared Docker network, use its service name and join that network with `--network`. Mounting existing data is unnecessary. The console image builds the UI internally and runs as a non-root user with only the application binary.
@@ -96,18 +110,31 @@ Both Datastore settings are checked at startup. Connections use the specified em
 
 ## Build version
 
-The header shows the version returned by `GET /api/status`. For `make build`, `make docker`, `docker build` and Docker Compose, an explicit `VERSION` takes priority. Otherwise, `make version` selects the highest `vX.Y.Z` tag pointing directly at HEAD, or `dev` if no matching tag or Git metadata is available. Go embeds the value at link time. Running the binary requires no Git. `make dev` uses `dev`.
+The header shows the version returned by `GET /api/status`. Compose runs the version already embedded in the selected image. For `make build`, `make docker` and `docker build`, an explicit `VERSION` takes priority. Otherwise, `make version` selects the highest `vX.Y.Z` tag pointing directly at HEAD, or `dev` if no matching tag or Git metadata is available. Go embeds the value at link time. Running the binary requires no Git. `make dev` uses `dev`.
 
 Build from the repository root with BuildKit. The builder reads Git refs and objects (including repository history) through a read-only mount. Use a trusted builder. The builder uses Git and Make from the Go build image. The context excludes .git/config, but the object database can contain previously committed secrets. Only the executable enters the final image. For source archives or linked worktrees without a local Git object database, pass `VERSION` explicitly.
 
-If another Compose project uses the prebuilt image, rebuild it here with `make docker`, then run `docker compose up -d --no-build --no-deps console` in that project. Restarting an old container alone does not update its binary.
+### Local console image
+
+In the repository root, add this line to `.env`:
+
+```dotenv
+CONSOLE_IMAGE=datastore-console:local
+```
+
+Rebuild after source changes and let Compose recreate the console. Skip `docker compose pull` for the local image.
 
 ```sh
-docker compose up --build
+make docker
+docker compose up -d
+```
+
+To override the version at build time, choose one of these commands:
+
+```sh
 make build VERSION=v1.2.3
 make docker VERSION=v1.2.3
 docker build --build-arg VERSION=v1.2.3 -t datastore-console:local .
-VERSION=v1.2.3 docker compose up --build
 ```
 
 ## Browse and edit entities
@@ -145,3 +172,10 @@ Install the dependencies with `npm --prefix frontend ci`, set the two Datastore 
 
 MIT License. See [LICENSE](LICENSE) for details.
 
+
+## Publish a console image
+
+1. After merging and testing, check out the approved commit on an up-to-date `main`. Choose an unused stable version greater than the existing releases. For example, run `git tag v0.4.2` and `git push origin refs/tags/v0.4.2` with your chosen version. Keep release tags in place and restrict their creation to trusted maintainers.
+2. Check **Actions → Publish console image**. Only pushes of `vX.Y.Z` tags publish images. The workflow uses the repository's temporary `GITHUB_TOKEN` to push both Linux platforms to GHCR under the Git tag. Only the highest stable Git tag updates `latest`. If its build fails, rerun that workflow. No personal token or GitHub Release is required.
+3. On first publication, open the owner's **Packages → datastore-console → Package settings**. Under **Danger Zone → Change visibility**, select **Public**, enter the package name if prompted and confirm. This makes the package publicly downloadable. Check that the source repository is linked.
+4. Verify both tags with `docker buildx imagetools inspect ghcr.io/taknb2nch/datastore-console:v0.4.2` and the equivalent command for `latest`. Check for `linux/amd64` and `linux/arm64`. From a signed-out Docker client, follow the Compose instructions and check the version in the console header.

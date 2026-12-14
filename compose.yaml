@@ -105,11 +105,7 @@ services:
       - "127.0.0.1:${FIRESTORE_PORT:-8081}:8081"
     stop_grace_period: 2m
   console:
-    image: datastore-console:local
-    build:
-      context: .
-      args:
-        VERSION: ${VERSION:-}
+    image: ${CONSOLE_IMAGE:-ghcr.io/taknb2nch/datastore-console:latest}
     environment:
       DATASTORE_EMULATOR_HOST: firestore:8081
       DATASTORE_PROJECT_ID: ${DATASTORE_PROJECT_ID:-datastore-console-local}
