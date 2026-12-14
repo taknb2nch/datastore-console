@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { inputError, saveState } from '../src/components/propertyValidation.ts';
+import { formattedJSON, inputError, saveState } from '../src/components/propertyValidation.ts';
 
 test('validate edits without rounding numbers or normalizing dates', () => {
   for (const [type, valid, invalid] of [
@@ -55,7 +55,7 @@ test('Save closes unchanged drafts and only submits valid edits after loading', 
   assert.deepEqual(state().changes, []);
 });
 
-test('validate nested typed JSON and ignore whitespace', () => {
+test('validate nested JSON and ignore whitespace', () => {
   const property = {
     name: 'items', type: 'Array' as const, indexed: true, editable: true,
     value: [{ type: 'EmbeddedEntity', value: { properties: [
@@ -64,13 +64,49 @@ test('validate nested typed JSON and ignore whitespace', () => {
   };
 
   const state = (value: string) => saveState([property], new Map([['items', value]]), true, false);
-  const json = '[["EmbeddedEntity", [["id","Integer","9223372036854775807"]]], ["Null", null]]';
+  const json = '[{"id":9223372036854775807}, null]';
 
   assert.deepEqual(state(json).changes, []);
   assert.equal(state(json.replace('5807', '5806')).changes.length, 1);
 
-  for (const bad of ['[', '[]', json.replace('id', 'name'), json.replace('Integer', 'String'),
-    json.replace('5807', '5808'), json.replace('null', 'false')]) {
+  for (const bad of ['[', '[]', json.replace('id', 'name'), json.replace('9223372036854775807', '"1"'), json.replace('id', 'id":0,"id'),
+    json.replace('5807', '5808'), json.replace('null', 'false'), json.replace('null', '1e400')]) {
     assert.equal(state(bad).canSave, false, bad);
+  }
+});
+
+test('natural JSON preserves numeric tokens and reconstructs typed API values', () => {
+  const property = {
+    name: 'items', type: 'Array' as const, indexed: true, editable: true,
+    value: [
+      { type: 'Integer', value: '-9223372036854775808' },
+      { type: 'Double', value: '5' },
+      { type: 'String', value: '5' },
+      { type: 'Boolean', value: true },
+      { type: 'Timestamp', value: '2026-01-01T00:00:00.123456Z' },
+      { type: 'Key', value: { name: 'a:b' } },
+      { type: 'Double', value: 'NaN' },
+    ],
+  };
+
+  const state = (value: string) => saveState([property], new Map([['items', value]]), true, false);
+  const json = formattedJSON(property);
+  assert.ok(json.startsWith('[\n  -9223372036854775808,\n  5,\n  "5",\n  true,'));
+  assert.deepEqual(state(json.replace('  5,', '  5.0,')).changes, []);
+
+  const edited = json.replace('5808', '5807').replace('  5,', '  6,').replace('true', 'false');
+  const expected = property.value.map(item => [item.type, item.value]);
+  expected[0][1] = '-9223372036854775807';
+  expected[1][1] = '6';
+  expected[3][1] = false;
+  assert.deepEqual(state(edited).changes, [{ name: 'items', value: JSON.stringify(expected) }]);
+
+  for (const bad of ['"5"', '1e400', '1e-400', '9007199254740993', '5.0000000000000001']) {
+    assert.equal(state(json.replace('  5,', '  ' + bad + ',')).canSave, false);
+  }
+
+  for (const bad of [json.replace('5808', '5809'), json.replace('a:b', 'x'), json.replace('NaN', '0'),
+    json.replace('123456', '1234567'), json.replace('"5"', '5'), json.replace('true', '1')]) {
+    assert.equal(state(bad).canSave, false);
   }
 });

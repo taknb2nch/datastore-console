@@ -51,7 +51,7 @@ export function saveState(properties: Property[], drafts: ReadonlyMap<string, st
   const errors = new Map<string, string>();
 
   const changes = properties.flatMap(property => {
-    const value = drafts.get(property.name);
+    let value = drafts.get(property.name);
 
     if (value === undefined || value === property.value) {
       return [];
@@ -61,15 +61,15 @@ export function saveState(properties: Property[], drafts: ReadonlyMap<string, st
 
     if (isContainer(property)) {
       try {
-        const input = JSON.parse(String(value));
+        const result = encodeInput(property, parseInput(String(value)));
 
-        if (canonicalJSON(input) === canonicalJSON(JSON.parse(formattedJSON(property)))) {
+        if (!result.changed) {
           return [];
         }
 
-        message = structureError(property, input);
-      } catch {
-        message = 'Enter valid JSON.';
+        value = JSON.stringify(result.value);
+      } catch (error) {
+        message = error instanceof Error && !(error instanceof SyntaxError) ? error.message : 'Enter valid JSON.';
       }
     } else {
       message = inputError(property, value);
@@ -101,83 +101,186 @@ function children(item: Item): Item[] {
   return [...(item.value as { properties: Property[] }).properties].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-function prefix(item: Item) {
-  return 'name' in item ? [item.name, item.type] : [item.type];
-}
-
 export function formattedJSON(item: Item, indent = ''): string {
-  const rows = children(item).map(child => {
-    const value = isContainer(child) ? formattedJSON(child, indent + '  ') : JSON.stringify(child.value);
-
-    return indent + '  [' + [...prefix(child).map(field => JSON.stringify(field)), value].join(', ') + ']';
-  });
-
-  return rows.length ? '[\n' + rows.join(',\n') + '\n' + indent + ']' : '[]';
-}
-
-function structureError(item: Item, input: unknown): string | undefined {
-  const items = children(item);
-  const invalid = 'Keep the original names, types and element count.';
-
-  if (!Array.isArray(input) || input.length !== items.length) {
-    return invalid;
+  if (item.type === 'Integer' || (item.type === 'Double' && Number.isFinite(Number(item.value)))) {
+    return String(item.value);
   }
 
-  const named = new Map(items.map(child => [child.name, child]));
+  if (!isContainer(item)) {
+    return JSON.stringify(item.value, null, 2).replaceAll('\n', '\n' + indent);
+  }
 
-  for (const [index, row] of input.entries()) {
-    if (!Array.isArray(row)) {
-      return invalid;
+  const [open, close] = item.type === 'Array' ? '[]' : '{}';
+  const next = indent + '  ';
+
+  const rows = children(item).map(child => {
+    const label = child.name === undefined ? '' : JSON.stringify(child.name) + ': ';
+
+    return next + label + formattedJSON(child, next);
+  });
+
+  return rows.length ? open + '\n' + rows.join(',\n') + '\n' + indent + close : open + close;
+}
+
+class NumericToken {
+  readonly source: string;
+
+  constructor(source: string) {
+    this.source = source;
+  }
+}
+
+function parseInput(text: string): unknown {
+  let keys = 0;
+
+  // The reviver's source preserves digits even when the parsed Number has rounded.
+  const input = JSON.parse(text, function (this: unknown, _key, value, context?: { source?: string }) {
+    if (!Array.isArray(this)) {
+      keys++;
     }
 
-    const child = item.type === 'Array' ? items[index] : named.get(row[0]);
-    named.delete(row[0]);
-
-    const path = child?.name ?? '[' + index + ']';
-
-    if (!child || row.length !== prefix(child).length + 1 || row.at(-2) !== child.type) {
-      return path + ': ' + invalid;
-    }
-
-    const value = row.at(-1);
-
-    if (isContainer(child)) {
-      const error = structureError(child, value);
-
-      if (error) {
-        return path + ': ' + error;
+    if (typeof value === 'number') {
+      if (!context?.source) {
+        throw new Error('Use a browser with JSON source support to edit numbers.');
       }
 
-      continue;
+      return new NumericToken(context.source);
     }
 
-    if (canonicalJSON(value) === canonicalJSON(child.value)) {
-      continue;
+    if (typeof value === 'string' && /[\uD800-\uDFFF]/u.test(value)) {
+      throw new Error('Enter valid Unicode.');
     }
 
-    if (child.editable === false || !['String', 'Integer', 'Double', 'Boolean', 'Timestamp'].includes(child.type)
-      || (child.type === 'Double' && !Number.isFinite(Number(child.value)))) {
-      return path + ': Keep read-only values unchanged.';
-    }
+    return value;
+  });
 
-    if (typeof value !== (child.type === 'Boolean' ? 'boolean' : 'string')) {
-      return path + ': ' + invalid;
-    }
+  // JSON.parse collapses duplicate names. Count colons outside strings and
+  // discount the synthetic root visited by the reviver.
+  const members = text.replace(/"(?:[^"\\]|\\.)*"/g, '').split(':').length - 1;
 
-    const error = inputError(child, value);
-
-    if (error) {
-      return path + ': ' + error;
-    }
+  if (members !== keys - 1) {
+    throw new Error('Use each property name only once.');
   }
+
+  return input;
 }
 
-function canonicalJSON(value: unknown) {
-  return JSON.stringify(value, (_, item) => {
-    if (item && typeof item === 'object' && !Array.isArray(item)) {
-      return Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]]));
+// Compare decimal values independently of exponent notation and trailing zeros.
+function decimal(source: string) {
+  const [mantissa, exponent = '0'] = source.toLowerCase().split('e');
+  const [whole, fraction = ''] = mantissa.split('.');
+  const digits = (whole + fraction).replace(/^-?0*/, '');
+  const sign = source.startsWith('-') ? '-' : '';
+
+  if (!digits) {
+    return sign + '0';
+  }
+
+  let end = digits.length;
+
+  while (digits[end - 1] === '0') {
+    end--;
+  }
+
+  const significant = digits.slice(0, end);
+
+  return sign + significant + 'e' + (Number(exponent) - fraction.length + digits.length - significant.length);
+}
+
+function encodeInput(item: Item, input: unknown, path = '$'): { value: unknown; changed: boolean } {
+  const invalid = new Error(path + ': Keep the original names, types and element count.');
+
+  if (isContainer(item)) {
+    const items = children(item);
+    const array = item.type === 'Array';
+
+    if (!input || typeof input !== 'object' || input instanceof NumericToken ||
+      Array.isArray(input) !== array || Object.keys(input).length !== items.length) {
+      throw invalid;
     }
 
-    return item;
-  });
+    let changed = false;
+
+    const value = items.map((child, index) => {
+      const key = child.name ?? index;
+
+      if (!Object.hasOwn(input, key)) {
+        throw invalid;
+      }
+
+      const result = encodeInput(child, (input as Record<string, unknown>)[key], path + (array ? '[' + index + ']' : '.' + key));
+      changed ||= result.changed;
+
+      return array ? [child.type, result.value] : [key, child.type, result.value];
+    });
+
+    return { value, changed };
+  }
+
+  const original = { value: item.value, changed: false };
+
+  if (item.editable === false || !['String', 'Integer', 'Double', 'Boolean', 'Timestamp'].includes(item.type)
+    || (item.type === 'Double' && !Number.isFinite(Number(item.value)))) {
+    if (!matchesOriginal(input, item.value)) {
+      throw new Error(path + ': Keep read-only values unchanged.');
+    }
+
+    return original;
+  }
+
+  const numeric = item.type === 'Integer' || item.type === 'Double';
+  const value = input instanceof NumericToken ? input.source : input;
+
+  if (numeric !== (input instanceof NumericToken) || (typeof value !== 'string' && typeof value !== 'boolean')
+    || typeof value !== typeof item.value) {
+    throw invalid;
+  }
+
+  if (value === item.value) {
+    return original;
+  }
+
+  const error = inputError(item, value);
+
+  if (error) {
+    throw new Error(path + ': ' + error);
+  }
+
+  if (item.type === 'Integer' && value === '-0' && item.value === '0') {
+    return original;
+  }
+
+  if (item.type === 'Double') {
+    const normalized = decimal(String(value));
+
+    if (normalized === decimal(String(item.value))) {
+      return original;
+    }
+
+    const number = Number(value);
+
+    if (normalized !== decimal(Object.is(number, -0) ? '-0' : String(number))) {
+      throw new Error(path + ': Enter a Double that round-trips without rounding.');
+    }
+  }
+
+  return { value, changed: true };
+}
+
+function matchesOriginal(input: unknown, original: unknown): boolean {
+  if (input instanceof NumericToken) {
+    return typeof original === 'number' && decimal(input.source) === decimal(String(original));
+  }
+
+  if (!original || typeof original !== 'object') {
+    return input === original;
+  }
+
+  if (!input || typeof input !== 'object' || Array.isArray(input) !== Array.isArray(original)
+    || Object.keys(input).length !== Object.keys(original).length) {
+    return false;
+  }
+
+  return Object.entries(original).every(([key, value]) =>
+    Object.hasOwn(input, key) && matchesOriginal((input as Record<string, unknown>)[key], value));
 }
