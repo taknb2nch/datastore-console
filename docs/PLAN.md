@@ -8,6 +8,7 @@
 
 ```text
 .
+├── .github/workflows/release.yaml
 ├── AGENTS.md
 ├── README.md
 ├── Makefile

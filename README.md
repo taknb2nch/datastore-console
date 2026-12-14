@@ -168,14 +168,23 @@ Install the dependencies with `npm --prefix frontend ci`, set the two Datastore 
 - `make test-emulator` starts a disposable Firestore emulator in Datastore mode using Docker. Alternatively start it with a local Google Cloud CLI using `make test-emulator-host`. In a second terminal run `TEST_DATASTORE_EMULATOR_HOST=127.0.0.1:18081 make test` to include the integration tests. Use a dedicated test emulator. The tests write and delete data in project `datastore-console-test`.
 - `make clean` removes the frontend bundles and distribution binary. Generated API bindings stay tracked.
 
-## License
+### Test distribution without publishing
 
-MIT License. See [LICENSE](LICENSE) for details.
+Run these checks from the repository root with a Buildx builder that supports multiple platforms. Use a fresh output path.
 
+```sh
+docker buildx build --platform linux/amd64,linux/arm64 --build-arg VERSION=v0.4.2 --output type=oci,dest=console-test.tar .
+```
+
+Check the OCI archive for both platforms. Run `docker compose config --images` with `CONSOLE_IMAGE` unset and again with the local override in `.env`. Expect the default GHCR image and the local image respectively. To test startup, copy only `compose.yaml` into a fresh directory, use the local image built with `make docker VERSION=v0.4.2`, and set a dedicated project ID and unused ports in its `.env`. Start both services, verify the header shows `v0.4.2`, then run `docker compose down`.
 
 ## Publish a console image
 
 1. After merging and testing, check out the approved commit on an up-to-date `main`. Choose an unused stable version greater than the existing releases. For example, run `git tag v0.4.2` and `git push origin refs/tags/v0.4.2` with your chosen version. Keep release tags in place and restrict their creation to trusted maintainers.
 2. Check **Actions → Publish console image**. Only pushes of `vX.Y.Z` tags publish images. The workflow uses the repository's temporary `GITHUB_TOKEN` to push both Linux platforms to GHCR under the Git tag. Only the highest stable Git tag updates `latest`. If its build fails, rerun that workflow. No personal token or GitHub Release is required.
 3. On first publication, open the owner's **Packages → datastore-console → Package settings**. Under **Danger Zone → Change visibility**, select **Public**, enter the package name if prompted and confirm. This makes the package publicly downloadable. Check that the source repository is linked.
-4. Verify both tags with `docker buildx imagetools inspect ghcr.io/taknb2nch/datastore-console:v0.4.2` and the equivalent command for `latest`. Check for `linux/amd64` and `linux/arm64`. From a signed-out Docker client, follow the Compose instructions and check the version in the console header.
+4. Verify both tags with `docker buildx imagetools inspect ghcr.io/taknb2nch/datastore-console:v0.4.2` and the equivalent command for `latest`. Check for `linux/amd64` and `linux/arm64`. Build attestations may also appear as `unknown/unknown`. From a signed-out Docker client, follow the Compose instructions and check the version in the console header.
+
+## License
+
+MIT License. See [LICENSE](LICENSE) for details.

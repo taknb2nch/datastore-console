@@ -27,6 +27,7 @@ Compose は次の設定を `.env` から取得し、未指定の場合は既定�
 
 | 環境変数 | 既定値 |
 | --- | --- |
+| `CONSOLE_IMAGE` | `ghcr.io/taknb2nch/datastore-console:latest` |
 | `DATASTORE_PROJECT_ID` | `datastore-console-local` |
 | `DATASTORE_DATA_DIR` | `./data` |
 | `DATASTORE_PERSISTENCE` | `true` |
