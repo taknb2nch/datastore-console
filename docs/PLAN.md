@@ -173,6 +173,7 @@ Integer、Double、Timestamp などは API 上の文字列表現を使い、Java
 | 11 追補 | Docker・Compose の直接ビルドでもタグを自動判定 | VERSION 未指定で注釈付きタグ・タグなし・Git 情報なしを確認し、明示指定の優先と実行時の API 応答を検証 |
 | 12 | 詳細の × と Array・Embedded Entity の JSON 編集、両側の検証 | エミュレータと Chromium でネスト・精度・属性保持・不正入力・保存失敗・キャンセル・単純型を確認し撮影 |
 | 13 | Array・Embedded Entity の表示と API 表現を分離し、値だけを編集 | エミュレータと Chromium で混在配列、ネスト、int64 両端、型・属性保持、不正入力、保存失敗、無変更保存と単純型を確認し撮影 |
+| 14 | GitHub Actions と GHCR によるコンソール配布、Compose と README の更新 | ワークフロー、両 CPU のビルド・版表示、公開用とローカル用の設定、隔離環境での起動・永続化を検証。実公開と他ホストの動作確認は公開担当者が行う |
 
 各 Phase はテストを追加し、完了条件を満たしてからコミットする。実機未確認の項目は未確認と明記する。
 
@@ -215,6 +216,8 @@ Phase 5 レビューから Phase 6 への持ち越しとして、全件削除に
 - 配布テスト: Docker のビルド、エミュレータとの Compose 接続、Go バイナリ直接起動。従来のエミュレータは任意の互換性確認とし、リリース条件にしない。
 
 ## 9. ビルド・配布
+
+Phase 14 では `.github/workflows/release.yaml` で GITHUB_TOKEN と Buildx を使い、Go のクロスコンパイルで linux/amd64 と linux/arm64 をまとめて公開する。公開を直列化し、正式タグを数値順に比較して latest の巻き戻りを防ぐ。Compose の直接ビルドを廃止し、開発時は make docker と CONSOLE_IMAGE を使用する。
 
 開発ホストには Go と Node.js がインストール済みであり、通常の開発・生成・テストはホスト上で行う。Vite の開発サーバーと Go API を起動し、Vite の `/api` プロキシで Go に接続する。プロキシはブラウザ向けの Host と Origin を保持し、開発時の API は設定したローカルの Vite 公開先を許可する。開発時は静的ファイルの embed を必須としない API 専用ビルド構成を用意し、配布用ビルドでは embed を有効にする（具体的なビルドタグ等は実装時に決定する）。
 

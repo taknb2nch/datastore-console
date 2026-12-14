@@ -19,6 +19,10 @@
 
 ### 2.1 Docker Compose
 
+コンソールは GHCR の Public イメージ `ghcr.io/taknb2nch/datastore-console:latest` を既定とし、`CONSOLE_IMAGE` で固定版または `make docker` で作成した `datastore-console:local` に切り替える。Compose はビルド済みイメージを使用する。Windows・macOS・Linux の Linux コンテナ環境で Docker が amd64 / arm64 を自動選択する。対象はコンソールのみとする。
+
+正式な Git タグ `vX.Y.Z` の push 時に GitHub Actions からタグ名を埋め込み、ソース・版・コミットの OCI ラベル付きで同名タグを公開する。正式タグの最大版のみ `latest` を更新する。初回公開後に管理者がパッケージを Public にする。
+
 Compose は次の設定を `.env` から取得し、未指定の場合は既定値を使用する。`DATASTORE_PERSISTENCE` 以外の設定は空の場合も既定値を使用する。
 
 | 環境変数 | 既定値 |
@@ -67,7 +71,7 @@ Compose は次の設定を `.env` から取得し、未指定の場合は既定�
 - ヘッダー: アプリケーション名、接続状態、再取得操作。
 - タイトル右側に `GET /api/status` の `version` を小さく控えめな色で表示し、ヘッダーの高さと配置を維持する。
 - 単一バイナリと Docker のビルドでは明示指定を優先し、未指定なら HEAD に一致するリリースタグ（`vX.Y.Z`）、該当なしなら `dev` を Go の `-ldflags` で埋め込む。通常の開発時は `dev` とし、実行時に Git は不要とする。
-- Docker CLI・Compose でも、明示指定がなければビルド中に `make version` と同じ規則で Git タグを判定する。複数該当する場合は最大の版を選ぶ。Git 情報がない場合は `dev` とする。実行イメージには Git 情報を含めない。
+- Docker CLI でも、明示指定がなければビルド中に `make version` と同じ規則で Git タグを判定する。複数該当する場合は最大の版を選ぶ。Git 情報がない場合は `dev` とする。実行イメージには Git 情報を含めない。
 - 左ペイン: Namespace の選択、Kind の一覧・選択。
 - 左ペインは初期表示し、Namespace ラベルの右端に閉じるボタンを置く。閉じると開くボタンだけを残した細い左ペインになり、右ペインが広がる。開閉状態に応じてアイコンを切り替え、アプリケーションヘッダーと Namespace・Kind・ページ・選択状態は維持する。
 - 右ペイン: 選択中の Kind の Entity 一覧、ソート、ページネーション、選択削除、全件削除、一覧の再取得。
