@@ -47,6 +47,8 @@ export function inputError(property: Pick<Property, 'type' | 'indexed'>, value: 
   }
 }
 
+class InputError extends Error {}
+
 export function saveState(properties: Property[], drafts: ReadonlyMap<string, string | boolean>, loaded: boolean, pending: boolean) {
   const errors = new Map<string, string>();
 
@@ -69,7 +71,7 @@ export function saveState(properties: Property[], drafts: ReadonlyMap<string, st
 
         value = JSON.stringify(result.value);
       } catch (error) {
-        message = error instanceof Error && !(error instanceof SyntaxError) ? error.message : 'Enter valid JSON.';
+        message = error instanceof InputError ? error.message : 'Enter valid JSON.';
       }
     } else {
       message = inputError(property, value);
@@ -141,14 +143,14 @@ function parseInput(text: string): unknown {
 
     if (typeof value === 'number') {
       if (!context?.source) {
-        throw new Error('Use a browser with JSON source support to edit numbers.');
+        throw new InputError('Use a browser with JSON source support to edit numbers.');
       }
 
       return new NumericToken(context.source);
     }
 
     if (typeof value === 'string' && /[\uD800-\uDFFF]/u.test(value)) {
-      throw new Error('Enter valid Unicode.');
+      throw new InputError('Enter valid Unicode.');
     }
 
     return value;
@@ -159,7 +161,7 @@ function parseInput(text: string): unknown {
   const members = text.replace(/"(?:[^"\\]|\\.)*"/g, '').split(':').length - 1;
 
   if (members !== keys - 1) {
-    throw new Error('Use each property name only once.');
+    throw new InputError('Use each property name only once.');
   }
 
   return input;
@@ -188,7 +190,7 @@ function decimal(source: string) {
 }
 
 function encodeInput(item: Item, input: unknown, path = '$'): { value: unknown; changed: boolean } {
-  const invalid = new Error(path + ': Keep the original names, types and element count.');
+  const invalid = new InputError(path + ': Keep the original names, types and element count.');
 
   if (isContainer(item)) {
     const items = children(item);
@@ -208,7 +210,7 @@ function encodeInput(item: Item, input: unknown, path = '$'): { value: unknown; 
         throw invalid;
       }
 
-      const result = encodeInput(child, (input as Record<string, unknown>)[key], path + (array ? '[' + index + ']' : '.' + key));
+      const result = encodeInput(child, (input as Record<string, unknown>)[key], path + '[' + JSON.stringify(key) + ']');
       changed ||= result.changed;
 
       return array ? [child.type, result.value] : [key, child.type, result.value];
@@ -219,10 +221,12 @@ function encodeInput(item: Item, input: unknown, path = '$'): { value: unknown; 
 
   const original = { value: item.value, changed: false };
 
-  if (item.editable === false || !['String', 'Integer', 'Double', 'Boolean', 'Timestamp'].includes(item.type)
+  const readOnly = new InputError(path + ': Keep read-only values unchanged.');
+
+  if (!['String', 'Integer', 'Double', 'Boolean', 'Timestamp'].includes(item.type)
     || (item.type === 'Double' && !Number.isFinite(Number(item.value)))) {
     if (!matchesOriginal(input, item.value)) {
-      throw new Error(path + ': Keep read-only values unchanged.');
+      throw readOnly;
     }
 
     return original;
@@ -243,7 +247,7 @@ function encodeInput(item: Item, input: unknown, path = '$'): { value: unknown; 
   const error = inputError(item, value);
 
   if (error) {
-    throw new Error(path + ': ' + error);
+    throw new InputError(path + ': ' + error);
   }
 
   if (item.type === 'Integer' && value === '-0' && item.value === '0') {
@@ -260,8 +264,12 @@ function encodeInput(item: Item, input: unknown, path = '$'): { value: unknown; 
     const number = Number(value);
 
     if (normalized !== decimal(Object.is(number, -0) ? '-0' : String(number))) {
-      throw new Error(path + ': Enter a Double that round-trips without rounding.');
+      throw new InputError(path + ': Enter a Double that round-trips without rounding.');
     }
+  }
+
+  if (item.editable === false) {
+    throw readOnly;
   }
 
   return { value, changed: true };

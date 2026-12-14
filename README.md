@@ -122,7 +122,9 @@ Choose a Namespace and Kind, then click a row to open its details. Use Refresh a
 | Boolean | True or False. |
 | Timestamp | RFC 3339 timestamp. |
 
-Keys, property names, types, index settings, and complex values are read-only. Save applies changed values while preserving the stored types, index settings, and other properties. Cancel discards unsaved edits. Coordinate with other writers when editing the same Entity. The console does not detect concurrent changes between opening the editor and saving.
+Edit arrays and embedded entities as JSON. Keep the original property names, types, array lengths and element types. Numeric JSON editing requires a browser that supports `JSON.parse` reviver `context.source`, such as current Chromium.
+
+Keys, property names, types, index settings, Null, Blob and GeoPoint values are read-only. Save applies changed values while preserving the stored types, index settings, and other properties. Cancel discards unsaved edits. Coordinate with other writers when editing the same Entity. The console does not detect concurrent changes between opening the editor and saving.
 
 ## Delete entities
 

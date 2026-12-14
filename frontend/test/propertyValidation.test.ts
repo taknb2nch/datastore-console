@@ -110,3 +110,26 @@ test('natural JSON preserves numeric tokens and reconstructs typed API values', 
     assert.equal(state(bad).canSave, false);
   }
 });
+
+test('embedded JSON matches names regardless of order and preserves read-only values', () => {
+  const property = {
+    name: 'data', type: 'EmbeddedEntity' as const, indexed: true, editable: true,
+    value: { properties: [
+      { name: '__proto__', type: 'Integer', value: '123', editable: false },
+      { name: 'a.b', type: 'GeoPoint', value: { latitude: 35.6, longitude: 1 }, editable: false },
+      { name: '', type: 'String', value: 'a":b😀' },
+      { name: 'empty', type: 'Array', value: [] },
+      { name: 'object', type: 'EmbeddedEntity', value: { properties: [] } },
+    ] },
+  };
+
+  const state = (value: string) => saveState([property], new Map([['data', value]]), true, false);
+  const json = formattedJSON(property);
+  const reordered = JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(json)).reverse()));
+  const unchanged = state(reordered.replace('35.6', '35.60'));
+  assert.equal(unchanged.canSave, true);
+  assert.deepEqual(unchanged.changes, []);
+  assert.equal(state(json.replace('123', '124')).canSave, false);
+  assert.match(state(json.replace('35.6', '35.7')).errors.get('data')!, /\["a\.b"\]/);
+  assert.equal(state(json.replace('😀', 'edited')).changes.length, 1);
+});
