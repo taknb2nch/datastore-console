@@ -128,7 +128,7 @@ Phase 8 では Compose の公開先と Vite のプロキシ設定を区別し、
 | Timestamp | RFC3339 形式の入力、精度を維持 |
 | Null / Blob / Key / GeoPoint 等 | 表示のみ |
 
-Integer、Double、Timestamp などは API 上の文字列表現を使い、JavaScript の精度喪失を避ける。Blob は Base64、Key は祖先を含む表現、配列・埋め込み Entity は型付き JSON を直接編集する。既存の単純型の検証を再帰的に適用し、保存時は取得した構造と属性を再利用する。非有限 Double は表示のみとする。
+Integer、Double、Timestamp などは API 上の文字列表現を使い、JavaScript の精度喪失を避ける。Blob は Base64、Key は祖先を含む表現、配列・埋め込み Entity は通常の JSON 配列・オブジェクトとして編集する。画面で数値の原文を保持し、元の型と照合して既存 API の型付き配列に戻す。既存の単純型の検証を再帰的に適用し、保存時は取得した構造と属性を再利用する。非有限 Double は表示のみとする。
 
 保存時はバックエンドで既存 Entity を取得し、その Property 名・型・インデックス設定を基準に変更対象と値を検証する。変更対象外の値を保持し、Datastore の更新専用 Mutation（`Client.Mutate` と `datastore.NewUpdate`）で保存する。取得時または更新時に Entity が存在しなければ対象なしのエラーを返す。編集開始時からの変更検出や楽観的・悲観的排他制御は行わない。読み取りと更新を排他目的のトランザクションで囲まず、両操作の間に行われる外部更新との整合性は保証しない。
 
@@ -172,6 +172,7 @@ Integer、Double、Timestamp などは API 上の文字列表現を使い、Java
 | 11 | ビルド時のバージョン埋め込み、status API とヘッダー表示、README 更新 | タグ一致・不一致、開発、明示指定、単一バイナリ、Docker・Compose を検証し、Chromium でヘッダーを確認・撮影 |
 | 11 追補 | Docker・Compose の直接ビルドでもタグを自動判定 | VERSION 未指定で注釈付きタグ・タグなし・Git 情報なしを確認し、明示指定の優先と実行時の API 応答を検証 |
 | 12 | 詳細の × と Array・Embedded Entity の JSON 編集、両側の検証 | エミュレータと Chromium でネスト・精度・属性保持・不正入力・保存失敗・キャンセル・単純型を確認し撮影 |
+| 13 | Array・Embedded Entity の表示と API 表現を分離し、値だけを編集 | エミュレータと Chromium で混在配列、ネスト、int64 両端、型・属性保持、不正入力、保存失敗、無変更保存と単純型を確認し撮影 |
 
 各 Phase はテストを追加し、完了条件を満たしてからコミットする。実機未確認の項目は未確認と明記する。
 
