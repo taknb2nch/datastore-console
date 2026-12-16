@@ -1,11 +1,10 @@
 import { Loading } from './Loading';
-import { useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { useLayoutEffect, useReducer, useState } from 'react';
 import { deleteAllEntities, deleteEntity, deleteSelectedEntities, readURL } from '../api/client';
 import { useRead } from '../api/useRead';
 import { DeleteConfirmation, type Deletion } from './DeleteConfirmation';
 import { EntityDetails } from './EntityDetails';
 import { keyLabel, valueLabel } from './entityLabels';
-import { pageDirection } from './pageDirection';
 import { initialListState, updateList, type PageSize } from './entityListState';
 
 export function EntityList({ namespace, kind, limit, onLimitChange, revision, ready, checking, onLoadingChange, onDeleted }: {
@@ -23,9 +22,6 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
   const [lastRevision, setLastRevision] = useState(revision);
   const [detailKey, setDetailKey] = useState<string>();
   const [deletion, setDeletion] = useState<Deletion>();
-  const tableWrap = useRef<HTMLDivElement>(null);
-  const previous = useRef<HTMLButtonElement>(null);
-  const next = useRef<HTMLButtonElement>(null);
   const canDelete = !(kind.startsWith('__') && kind.endsWith('__'));
 
   if (lastRevision !== revision) {
@@ -44,35 +40,6 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
 
     return () => onLoadingChange(false);
   }, [loading, onLoadingChange]);
-
-  useLayoutEffect(() => {
-    if (detailKey !== undefined || deletion) {
-      return;
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      const direction = pageDirection(event);
-
-      if (!direction || (event.target instanceof HTMLElement &&
-          (event.target.isContentEditable || event.target.matches('input, textarea, select')))) {
-        return;
-      }
-
-      const button = direction === 'previous' ? previous.current : next.current;
-      const table = tableWrap.current;
-
-      if (!button || button.disabled || !table || table.scrollWidth > table.clientWidth) {
-        return;
-      }
-
-      event.preventDefault();
-      button.click();
-    }
-
-    window.addEventListener('keydown', handleKeyDown);
-
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [detailKey, deletion]);
 
   const data = page.state === 'loading' ? page.previous : page.state === 'success' ? page.data : undefined;
   const entities = data?.entities ?? [];
@@ -145,7 +112,7 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
       </div>
 
       <div className="table-area">
-        <div ref={tableWrap} className="table-wrap" inert={busy}>
+        <div className="table-wrap" inert={busy}>
           <table>
             <thead>
               <tr>
@@ -192,10 +159,10 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
       </div>
 
       <nav className="pagination" aria-label="Entity pages">
-        <button ref={previous} type="button" disabled={busy || cursors.length === 1}
+        <button type="button" disabled={busy || cursors.length === 1}
           onClick={() => dispatch({ type: 'previous' })}>Previous</button>
         <span aria-live="polite">Page {cursors.length}</span>
-        <button ref={next} type="button" disabled={busy || nextCursor === null}
+        <button type="button" disabled={busy || nextCursor === null}
           onClick={() => { if (nextCursor !== null) dispatch({ type: 'next', cursor: nextCursor }); }}>Next</button>
       </nav>
       {detailKey !== undefined && (
