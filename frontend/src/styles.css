@@ -39,7 +39,10 @@ input[type="checkbox"] { accent-color: var(--accent); }
   padding: 1rem 1.5rem;
 }
 .app-title { display: flex; align-items: baseline; gap: .55rem; min-width: 0; }
-.version { font-size: .85rem; color: #b4c4d8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.version, .repository { color: #b4c4d8; }
+.repository { display: flex; align-self: center; }
+.repository:hover, .repository:focus-visible { color: white; }
+.version { font-size: .85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .app-header button { color: #182331; }
 .connection { color: #f5ce9f; }
 .connection[data-connected="true"] { color: #a3ebc5; }
