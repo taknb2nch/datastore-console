@@ -81,7 +81,7 @@ aside h2 { margin: 1.25rem 0 .5rem; }
   overflow-wrap: anywhere;
 }
 .kind-list button[aria-pressed="true"] { background: #e6effc; color: #164986; font-weight: 600; }
-.entities, .empty-panel { padding: 1.25rem; }
+.entities, .empty-panel { padding: 12px; }
 .toolbar { margin-bottom: 1rem; }
 .table-wrap {
   overflow: auto;
