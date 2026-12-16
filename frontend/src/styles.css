@@ -53,32 +53,27 @@ main {
   flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr);
 }
 main.collapsed { grid-template-columns: 3rem minmax(0, 1fr); }
-aside { display: flex; flex-direction: column; overflow: auto; position: relative; padding: 1.25rem; background: white; border-right: 1px solid var(--border); }
+aside { display: flex; flex-direction: column; padding: 1.25rem 1.25rem 0; background: white; border-right: 1px solid var(--border); }
 #navigation:not([hidden]) { display: flex; flex-direction: column; overflow: auto; flex: 1; }
 .sidebar-footer {
   display: flex;
   align-items: center;
   gap: 8px;
   flex: none;
-  padding-top: .75rem;
+  margin-top: auto;
+  padding: 6px 0;
   border-top: 1px solid var(--border);
   color: #687380;
 }
 .repository { display: flex; color: inherit; }
 .repository:hover, .repository:focus-visible { color: #27313c; }
 aside h2 { margin: 1.25rem 0 .5rem; }
-.panel-toggle {
-  position: absolute;
-  top: 1rem;
-  right: 1rem;
-  display: flex;
-  padding: 5px;
-}
-.collapsed .panel-toggle { right: 50%; transform: translateX(50%); }
-.namespace label { padding-right: 2rem; }
-.namespace { display: grid; gap: 13px; font-weight: 600; }
+.panel-toggle { display: flex; margin-left: auto; padding: 5px; color: #182331; }
+.collapsed aside { padding: 0; }
+.collapsed .panel-toggle { margin-inline: auto; }
+.namespace { display: grid; gap: .5rem; font-weight: 600; }
 .namespace select { width: 100%; font-weight: normal; }
-.kind-list { overflow: auto; margin: 0 0 .75rem; padding: 0; list-style: none; }
+.kind-list { overflow: auto; margin: 0 0 4px; padding: 0; list-style: none; }
 .kind-list button {
   width: 100%;
   text-align: left;
@@ -117,9 +112,9 @@ tr[data-selected="true"] td { background: #eef5ff; }
 .pagination { justify-content: flex-end; margin-top: 1rem; }
 
 @media (max-width: 680px) {
-  main:not(.collapsed) { grid-template-columns: minmax(0, 1fr); grid-template-rows: fit-content(25dvh) minmax(0, 1fr); }
+  main:not(.collapsed) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   #navigation:not([hidden]) { display: block; }
-  aside { border-right: 0; border-bottom: 1px solid var(--border); }
+  aside { height: 25dvh; border-right: 0; border-bottom: 1px solid var(--border); }
 }
 
 .entities tbody tr { cursor: pointer; }
