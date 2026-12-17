@@ -111,6 +111,7 @@ tr[data-selected="true"] td { background: #eef5ff; }
 .notice { padding: 1rem; }
 .pagination { justify-content: flex-end; margin-top: 1rem; }
 .pagination span { min-width: 9ch; text-align: center; font-variant-numeric: tabular-nums; }
+.page-buttons { display: flex; gap: .25rem; }
 .pagination button {
   display: grid;
   place-items: center;

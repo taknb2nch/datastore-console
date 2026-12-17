@@ -163,19 +163,21 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
             <option value={100}>100</option>
           </select>
         </div>
-        <button type="button" aria-label="Previous page" title="Previous page" disabled={busy || cursors.length === 1}
-          onClick={() => dispatch({ type: 'previous' })}>
-          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-            <polyline points="15 6 9 12 15 18" fill="none" stroke="currentColor" strokeWidth="2" />
-          </svg>
-        </button>
         <span aria-live="polite">{page.state === 'success' && range}</span>
-        <button type="button" aria-label="Next page" title="Next page" disabled={busy || nextCursor === null}
-          onClick={() => { if (nextCursor !== null) dispatch({ type: 'next', cursor: nextCursor }); }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-            <polyline points="9 6 15 12 9 18" fill="none" stroke="currentColor" strokeWidth="2" />
-          </svg>
-        </button>
+        <div className="page-buttons">
+          <button type="button" aria-label="Previous page" title="Previous page" disabled={busy || cursors.length === 1}
+            onClick={() => dispatch({ type: 'previous' })}>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <polyline points="15 6 9 12 15 18" fill="none" stroke="currentColor" strokeWidth="2" />
+            </svg>
+          </button>
+          <button type="button" aria-label="Next page" title="Next page" disabled={busy || nextCursor === null}
+            onClick={() => { if (nextCursor !== null) dispatch({ type: 'next', cursor: nextCursor }); }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <polyline points="9 6 15 12 9 18" fill="none" stroke="currentColor" strokeWidth="2" />
+            </svg>
+          </button>
+        </div>
       </nav>
       {detailKey !== undefined && (
         <EntityDetails namespace={namespace} kind={kind} entityKey={detailKey}
