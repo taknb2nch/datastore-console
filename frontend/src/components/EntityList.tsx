@@ -43,6 +43,8 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
 
   const data = page.state === 'loading' ? page.previous : page.state === 'success' ? page.data : undefined;
   const entities = data?.entities ?? [];
+  const offset = (cursors.length - 1) * limit;
+  const range = entities.length ? `${offset + 1}–${offset + entities.length}` : '0–0';
   const nextCursor = page.state === 'success' && page.data.hasNext ? page.data.nextCursor : null;
   const columns = data
     ? [...new Set(entities.flatMap(entity => entity.properties.map(property => property.name)))].sort()
@@ -94,15 +96,6 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
           {selected.size > 0 && <span className="muted" role="status">{selected.size} selected</span>}
         </div>
         <div className="controls">
-          <label htmlFor="page-size">Rows per page</label>
-          <select id="page-size" disabled={busy} value={limit} onChange={event => {
-            onLimitChange(Number(event.target.value) as PageSize);
-            dispatch({ type: 'reset' });
-          }}>
-            <option value={25}>25</option>
-            <option value={50}>50</option>
-            <option value={100}>100</option>
-          </select>
           <button type="button" disabled={busy} onClick={() => dispatch({ type: 'reset' })}>Refresh entities</button>
           <button type="button" className="danger" disabled={busy || !canDelete || selected.size === 0}
             onClick={() => setDeletion({ type: 'selected', keys: [...selected] })}>Delete Selected</button>
@@ -159,11 +152,32 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
       </div>
 
       <nav className="pagination" aria-label="Entity pages">
-        <button type="button" disabled={busy || cursors.length === 1}
-          onClick={() => dispatch({ type: 'previous' })}>Previous</button>
-        <span aria-live="polite">Page {cursors.length}</span>
-        <button type="button" disabled={busy || nextCursor === null}
-          onClick={() => { if (nextCursor !== null) dispatch({ type: 'next', cursor: nextCursor }); }}>Next</button>
+        <div className="controls">
+          <label htmlFor="page-size">Rows per page:</label>
+          <select id="page-size" disabled={busy} value={limit} onChange={event => {
+            onLimitChange(Number(event.target.value) as PageSize);
+            dispatch({ type: 'reset' });
+          }}>
+            <option value={25}>25</option>
+            <option value={50}>50</option>
+            <option value={100}>100</option>
+          </select>
+        </div>
+        <span aria-live="polite">{page.state === 'success' && range}</span>
+        <div className="page-buttons">
+          <button type="button" aria-label="Previous page" title="Previous page" disabled={busy || cursors.length === 1}
+            onClick={() => dispatch({ type: 'previous' })}>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <polyline points="15 6 9 12 15 18" fill="none" stroke="currentColor" strokeWidth="2" />
+            </svg>
+          </button>
+          <button type="button" aria-label="Next page" title="Next page" disabled={busy || nextCursor === null}
+            onClick={() => { if (nextCursor !== null) dispatch({ type: 'next', cursor: nextCursor }); }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <polyline points="9 6 15 12 9 18" fill="none" stroke="currentColor" strokeWidth="2" />
+            </svg>
+          </button>
+        </div>
       </nav>
       {detailKey !== undefined && (
         <EntityDetails namespace={namespace} kind={kind} entityKey={detailKey}

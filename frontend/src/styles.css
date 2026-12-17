@@ -110,6 +110,19 @@ tr[data-selected="true"] td { background: #eef5ff; }
 .sort { padding: .15rem .3rem; border: 0; background: transparent; font-weight: 600; }
 .notice { padding: 1rem; }
 .pagination { justify-content: flex-end; margin-top: 1rem; }
+.pagination span { min-width: 9ch; text-align: center; font-variant-numeric: tabular-nums; }
+.page-buttons { display: flex; gap: 4px; }
+.pagination button {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  padding: 0;
+  height: calc(1lh + .8rem + 2px);
+  border-color: transparent;
+  background: transparent;
+}
+.pagination button:enabled:hover { border-color: var(--border); }
+.pagination button:disabled { opacity: .5; }
 
 @media (max-width: 680px) {
   main:not(.collapsed) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
