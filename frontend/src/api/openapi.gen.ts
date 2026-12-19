@@ -140,6 +140,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/entities/delete-matching": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 条件一致削除（一覧と同じソートで全ページ対象） */
+        post: operations["deleteMatchingEntities"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -197,6 +214,25 @@ export interface components {
         };
         DeleteRequest: {
             keys: string[];
+        };
+        Filter: {
+            name: string;
+            /** @enum {string} */
+            operator: "=" | "!=" | "<" | "<=" | ">" | ">=";
+            /** @enum {string} */
+            type: "String" | "Integer" | "Double" | "Boolean" | "Timestamp";
+            /** @description Integer は十進 int64、Double は有限十進数、Boolean は true または false、Timestamp は RFC3339。 */
+            value: string;
+        };
+        /** @description 全条件を AND 結合する。 */
+        Filters: components["schemas"]["Filter"][];
+        DeleteMatchingRequest: {
+            namespace: string;
+            kind: string;
+            filters: components["schemas"]["Filters"];
+            sort: string;
+            /** @enum {string} */
+            direction: "asc" | "desc";
         };
         DeleteAllRequest: {
             /** @description 空文字列はデフォルト Namespace。省略は不可。 */
@@ -468,6 +504,8 @@ export interface operations {
                 /** @description __key__ または Property 名。 */
                 sort?: components["parameters"]["Sort"];
                 direction?: components["parameters"]["Direction"];
+                /** @description Filters スキーマの JSON 配列を文字列化。省略時は絞り込みなし。 */
+                filters?: string;
             };
             header?: never;
             path?: never;
@@ -872,6 +910,82 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DeleteAllRequest"];
+            };
+        };
+        responses: {
+            /** @description 削除成功。レスポンス本文なし。 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 入力不正。 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 対象なし。 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 競合。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description 内部エラー。 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description エミュレータ障害。 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description タイムアウト。 */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteMatchingEntities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteMatchingRequest"];
             };
         };
         responses: {

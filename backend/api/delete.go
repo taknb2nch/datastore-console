@@ -7,12 +7,15 @@ import (
 	"strings"
 	"time"
 
+	store "datastore-console/backend/datastore"
+
 	"cloud.google.com/go/datastore"
 )
 
 const deleteTimeout = 60 * time.Second
 
 type deleteStore interface {
+	DeleteMatchingEntities(context.Context, store.ListOptions) error
 	DeleteEntities(context.Context, []*datastore.Key) error
 	DeleteAllEntities(context.Context, string, string) error
 }

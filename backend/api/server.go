@@ -79,8 +79,9 @@ func NewHandlerWithPorts(httpAddr, devHTTPAddr, consolePort string, store consol
 	})
 
 	for path, remove := range map[string]http.HandlerFunc{
-		"/api/entities/delete":     deleteSelectedEntities(store),
-		"/api/entities/delete-all": deleteAllEntities(store),
+		"/api/entities/delete":          deleteSelectedEntities(store),
+		"/api/entities/delete-matching": deleteMatchingEntities(store),
+		"/api/entities/delete-all":      deleteAllEntities(store),
 	} {
 		mux.HandleFunc("POST "+path, remove)
 		mux.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {

@@ -15,6 +15,24 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for DeleteMatchingRequestDirection.
+const (
+	DeleteMatchingRequestDirectionAsc  DeleteMatchingRequestDirection = "asc"
+	DeleteMatchingRequestDirectionDesc DeleteMatchingRequestDirection = "desc"
+)
+
+// Valid indicates whether the value is a known member of the DeleteMatchingRequestDirection enum.
+func (e DeleteMatchingRequestDirection) Valid() bool {
+	switch e {
+	case DeleteMatchingRequestDirectionAsc:
+		return true
+	case DeleteMatchingRequestDirectionDesc:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ErrorErrorCode.
 const (
 	CONFLICT        ErrorErrorCode = "CONFLICT"
@@ -39,6 +57,63 @@ func (e ErrorErrorCode) Valid() bool {
 	case NOTFOUND:
 		return true
 	case TIMEOUT:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FilterOperator.
+const (
+	Empty            FilterOperator = "!="
+	Equal            FilterOperator = "="
+	GreaterThan      FilterOperator = ">"
+	GreaterThanEqual FilterOperator = ">="
+	LessThan         FilterOperator = "<"
+	LessThanEqual    FilterOperator = "<="
+)
+
+// Valid indicates whether the value is a known member of the FilterOperator enum.
+func (e FilterOperator) Valid() bool {
+	switch e {
+	case Empty:
+		return true
+	case Equal:
+		return true
+	case GreaterThan:
+		return true
+	case GreaterThanEqual:
+		return true
+	case LessThan:
+		return true
+	case LessThanEqual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FilterType.
+const (
+	FilterTypeBoolean   FilterType = "Boolean"
+	FilterTypeDouble    FilterType = "Double"
+	FilterTypeInteger   FilterType = "Integer"
+	FilterTypeString    FilterType = "String"
+	FilterTypeTimestamp FilterType = "Timestamp"
+)
+
+// Valid indicates whether the value is a known member of the FilterType enum.
+func (e FilterType) Valid() bool {
+	switch e {
+	case FilterTypeBoolean:
+		return true
+	case FilterTypeDouble:
+		return true
+	case FilterTypeInteger:
+		return true
+	case FilterTypeString:
+		return true
+	case FilterTypeTimestamp:
 		return true
 	default:
 		return false
@@ -201,6 +276,20 @@ type DeleteAllRequest struct {
 	Namespace string `json:"namespace"`
 }
 
+// DeleteMatchingRequest defines model for DeleteMatchingRequest.
+type DeleteMatchingRequest struct {
+	Direction DeleteMatchingRequestDirection `json:"direction"`
+
+	// Filters 全条件を AND 結合する。
+	Filters   Filters `json:"filters"`
+	Kind      string  `json:"kind"`
+	Namespace string  `json:"namespace"`
+	Sort      string  `json:"sort"`
+}
+
+// DeleteMatchingRequestDirection defines model for DeleteMatchingRequest.Direction.
+type DeleteMatchingRequestDirection string
+
 // DeleteRequest defines model for DeleteRequest.
 type DeleteRequest struct {
 	Keys []string `json:"keys"`
@@ -230,6 +319,25 @@ type Error struct {
 
 // ErrorErrorCode defines model for Error.Error.Code.
 type ErrorErrorCode string
+
+// Filter defines model for Filter.
+type Filter struct {
+	Name     string         `json:"name"`
+	Operator FilterOperator `json:"operator"`
+	Type     FilterType     `json:"type"`
+
+	// Value Integer は十進 int64、Double は有限十進数、Boolean は true または false、Timestamp は RFC3339。
+	Value string `json:"value"`
+}
+
+// FilterOperator defines model for Filter.Operator.
+type FilterOperator string
+
+// FilterType defines model for Filter.Type.
+type FilterType string
+
+// Filters 全条件を AND 結合する。
+type Filters = []Filter
 
 // KeyPathElement defines model for KeyPathElement.
 type KeyPathElement struct {
@@ -320,6 +428,9 @@ type ListEntitiesParams struct {
 	// Sort __key__ または Property 名。
 	Sort      *Sort                        `form:"sort,omitempty" json:"sort,omitempty"`
 	Direction *ListEntitiesParamsDirection `form:"direction,omitempty" json:"direction,omitempty"`
+
+	// Filters Filters スキーマの JSON 配列を文字列化。省略時は絞り込みなし。
+	Filters *string `form:"filters,omitempty" json:"filters,omitempty"`
 }
 
 // ListEntitiesParamsLimit defines parameters for ListEntities.
@@ -376,6 +487,9 @@ type DeleteSelectedEntitiesJSONRequestBody = DeleteRequest
 
 // DeleteAllEntitiesJSONRequestBody defines body for DeleteAllEntities for application/json ContentType.
 type DeleteAllEntitiesJSONRequestBody = DeleteAllRequest
+
+// DeleteMatchingEntitiesJSONRequestBody defines body for DeleteMatchingEntities for application/json ContentType.
+type DeleteMatchingEntitiesJSONRequestBody = DeleteMatchingRequest
 
 // UpdateEntityJSONRequestBody defines body for UpdateEntity for application/json ContentType.
 type UpdateEntityJSONRequestBody = PatchRequest
@@ -541,6 +655,9 @@ type ServerInterface interface {
 	// DeleteAllEntities 全件削除
 	// (POST /entities/delete-all)
 	DeleteAllEntities(w http.ResponseWriter, r *http.Request)
+	// DeleteMatchingEntities 条件一致削除（一覧と同じソートで全ページ対象）
+	// (POST /entities/delete-matching)
+	DeleteMatchingEntities(w http.ResponseWriter, r *http.Request)
 	// DeleteEntity 単一削除
 	// (DELETE /entity)
 	DeleteEntity(w http.ResponseWriter, r *http.Request, params DeleteEntityParams)
@@ -657,6 +774,19 @@ func (siw *ServerInterfaceWrapper) ListEntities(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// ------------- Optional query parameter "filters" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "filters", r.URL.Query(), &params.Filters, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "filters"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "filters", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListEntities(w, r, params)
 	}))
@@ -719,6 +849,20 @@ func (siw *ServerInterfaceWrapper) DeleteAllEntities(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteAllEntities(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteMatchingEntities operation middleware
+func (siw *ServerInterfaceWrapper) DeleteMatchingEntities(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteMatchingEntities(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1095,6 +1239,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/entity", wrapper.UpdateEntity)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/entities/delete", wrapper.DeleteSelectedEntities)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/entities/delete-all", wrapper.DeleteAllEntities)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/entities/delete-matching", wrapper.DeleteMatchingEntities)
 
 	return m
 }

@@ -82,19 +82,42 @@ type ListOptions struct {
 	Kind       string
 	Limit      int
 	Cursor     gcdatastore.Cursor
+	AfterKey   *gcdatastore.Key
 	Sort       string
 	Descending bool
+	Filters    []gcdatastore.PropertyFilter
 }
 
-func (c *Client) ListEntities(ctx context.Context, opts ListOptions) ([]gcdatastore.Entity, *string, error) {
+func entityQuery(opts ListOptions) *gcdatastore.Query {
+	query := gcdatastore.NewQuery(opts.Kind).Namespace(opts.Namespace)
+
+	for _, filter := range opts.Filters {
+		query = query.FilterEntity(filter)
+	}
+
 	order := strconv.Quote(opts.Sort)
 
 	if opts.Descending {
 		order = "-" + order
 	}
 
-	query := gcdatastore.NewQuery(opts.Kind).Namespace(opts.Namespace).Order(order).
-		Start(opts.Cursor).Limit(opts.Limit + 1)
+	return query.Order(order)
+}
+
+func (c *Client) ListEntities(ctx context.Context, opts ListOptions) ([]gcdatastore.Entity, *string, error) {
+	query := entityQuery(opts).Start(opts.Cursor).Limit(opts.Limit + 1)
+	// The emulator rejects its own cursors for some filtered explicit Key orders.
+	// Resume those queries at the exclusive Key boundary instead.
+	if opts.AfterKey != nil {
+		op := ">"
+
+		if opts.Descending {
+			op = "<"
+		}
+
+		query = query.FilterField("__key__", op, opts.AfterKey)
+	}
+
 	it := c.Run(ctx, query)
 	entities := make([]gcdatastore.Entity, 0, opts.Limit)
 
@@ -128,6 +151,10 @@ func (c *Client) ListEntities(ctx context.Context, opts ListOptions) ([]gcdatast
 	}
 
 	next := cursor.String()
+
+	if len(opts.Filters) > 0 && opts.Sort == "__key__" {
+		next = entities[len(entities)-1].Key.Encode()
+	}
 
 	return entities, &next, nil
 }
