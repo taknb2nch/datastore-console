@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { deleteAllEntities, deleteEntity, deleteSelectedEntities, patchEntity, readURL } from '../src/api/client.ts';
+import { deleteAllEntities, deleteMatchingEntities, deleteEntity, deleteSelectedEntities, patchEntity, readURL } from '../src/api/client.ts';
 
 test('list URLs preserve the default namespace and opaque cursor', () => {
   const url = new URL(readURL('/entities', {
@@ -71,4 +71,18 @@ test('deletion preserves the API error message after a partial failure', async c
   );
 
   await assert.rejects(deleteAllEntities({ namespace: '', kind: 'Item' }), /A batch could not be deleted/);
+});
+
+test('matching deletion uses the same typed filters and ordering as the listing', async context => {
+  const fetch = context.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 204 }));
+  const scope = { namespace: '', kind: 'Item', sort: 'rank', direction: 'desc' as const };
+  const filters = [{ name: 'rank', type: 'Integer' as const, operator: '<=' as const, value: '9223372036854775807' }];
+  const url = new URL(readURL('/entities', { ...scope, filters: JSON.stringify(filters) }), 'http://localhost');
+
+  await deleteMatchingEntities({ ...scope, filters });
+
+  const [path, request] = fetch.mock.calls[0].arguments;
+
+  assert.equal(path, '/api/entities/delete-matching');
+  assert.deepEqual(JSON.parse(String(request?.body)), { ...scope, filters: JSON.parse(url.searchParams.get('filters')!) });
 });

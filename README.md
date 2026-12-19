@@ -157,7 +157,9 @@ Keys, property names, types, index settings, Null, Blob and GeoPoint values are 
 
 Use Delete from the detail dialog, Delete Selected for the current page's checked rows, or Delete All for the entire selected Namespace and Kind. Every operation asks for confirmation. Delete All includes rows outside the current page and sort results.
 
-Stop external writes to the target Kind during Delete All. The console deletes in batches of up to 500 entities with a 60-second timeout for the operation. If a batch fails or the operation times out, earlier batches can already be committed. Check the refreshed list for remaining entities and run Delete All again if needed. There is no automatic retry, rollback, or Undo.
+Use Filter to combine indexed properties seen on loaded pages with AND. Run query applies your changes. While filtering, Delete Matching replaces Delete All and uses the applied filters and sort across all pages. Unsubmitted edits do not change the deletion scope. The selected type controls how the comparison value is parsed. Datastore may also match other types or array elements under the same property name. Check the results before confirming.
+
+Stop external writes to the target Kind during Delete All or Delete Matching. The console deletes in batches of up to 500 entities with a 60-second timeout for the operation. If a batch fails or the operation times out, earlier batches can already be committed. Check the refreshed list for remaining entities and repeat the operation if needed. There is no automatic retry, rollback, or Undo.
 
 ## Develop and test
 

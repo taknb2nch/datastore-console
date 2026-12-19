@@ -1,8 +1,9 @@
 import { Loading } from './Loading';
 import { useLayoutEffect, useReducer, useState } from 'react';
-import { deleteAllEntities, deleteEntity, deleteSelectedEntities, readURL } from '../api/client';
+import { deleteMatchingEntities, deleteAllEntities, deleteEntity, deleteSelectedEntities, readURL } from '../api/client';
 import { useRead } from '../api/useRead';
 import { DeleteConfirmation, type Deletion } from './DeleteConfirmation';
+import { EntityFilters, type Filter } from './EntityFilters';
 import { EntityDetails } from './EntityDetails';
 import { keyLabel, valueLabel } from './entityLabels';
 import { initialListState, updateList, type PageSize } from './entityListState';
@@ -22,6 +23,9 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
   const [lastRevision, setLastRevision] = useState(revision);
   const [detailKey, setDetailKey] = useState<string>();
   const [deletion, setDeletion] = useState<Deletion>();
+  const [open, setOpen] = useState(false);
+  const [filters, setFilters] = useState<Filter[]>([]);
+  const matching = filters.length > 0;
   const canDelete = !(kind.startsWith('__') && kind.endsWith('__'));
 
   if (lastRevision !== revision) {
@@ -30,6 +34,7 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
   }
 
   const page = useRead<'/entities'>(ready ? readURL('/entities', {
+    filters: matching ? JSON.stringify(filters) : undefined,
     namespace, kind, limit, cursor: cursors.at(-1), sort: sort.name, direction: sort.direction,
   }) : null, request);
   const loading = ready && page.state === 'loading';
@@ -62,6 +67,9 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
         case 'selected':
           await deleteSelectedEntities({ namespace, kind }, { keys: target.keys });
           break;
+        case 'matching':
+          await deleteMatchingEntities({ namespace, kind, filters: target.filters, sort: target.sort.name, direction: target.sort.direction });
+          break;
         case 'all':
           await deleteAllEntities({ namespace, kind });
           break;
@@ -92,17 +100,30 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
     <section className="entities" aria-label="Entity list" aria-busy={busy}>
       <div className="toolbar">
         <div>
-          <h2>{kind}</h2>
+          <h2 title={kind}>{kind}</h2>
           {selected.size > 0 && <span className="muted" role="status">{selected.size} selected</span>}
         </div>
         <div className="controls">
+          <button type="button" className="filter-toggle" aria-expanded={open} disabled={busy} onClick={() => setOpen(!open)}>
+            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M3 4h18l-7 9v6l-4 2v-8z" />
+            </svg>
+            {matching ? `Filter (${filters.length})` : 'Filter'}
+          </button>
           <button type="button" disabled={busy} onClick={() => dispatch({ type: 'reset' })}>Refresh entities</button>
           <button type="button" className="danger" disabled={busy || !canDelete || selected.size === 0}
             onClick={() => setDeletion({ type: 'selected', keys: [...selected] })}>Delete Selected</button>
-          <button type="button" className="danger" disabled={busy || !canDelete}
-            onClick={() => setDeletion({ type: 'all' })}>Delete All</button>
+          <button type="button" className="danger" disabled={busy || !canDelete || (matching && (page.state !== 'success' || !entities.length))}
+            onClick={() => setDeletion(matching ? { type: 'matching', filters, sort } : { type: 'all' })}>
+            {matching ? 'Delete Matching' : 'Delete All'}
+          </button>
         </div>
       </div>
+
+      <EntityFilters open={open} busy={busy} entities={data?.entities} onApply={next => {
+        setFilters(next);
+        dispatch({ type: 'reset' });
+      }} />
 
       <div className="table-area">
         <div className="table-wrap" inert={busy}>

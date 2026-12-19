@@ -35,6 +35,7 @@ export function patchEntity(url: ReadURL<'/entity'>, body: PatchRequest): Promis
 }
 
 type DeleteRequest = paths['/entities/delete']['post']['requestBody']['content']['application/json'];
+type MatchingRequest = paths['/entities/delete-matching']['post']['requestBody']['content']['application/json'];
 type DeleteAllRequest = paths['/entities/delete-all']['post']['requestBody']['content']['application/json'];
 type DeleteQuery = NonNullable<paths['/entities/delete']['post']['parameters']['query']>;
 
@@ -52,7 +53,11 @@ export function deleteAllEntities(body: DeleteAllRequest): Promise<void> {
   return postDelete('/api/entities/delete-all', body);
 }
 
-async function postDelete(url: string, body: DeleteRequest | DeleteAllRequest): Promise<void> {
+export function deleteMatchingEntities(body: MatchingRequest): Promise<void> {
+  return postDelete('/api/entities/delete-matching', body);
+}
+
+async function postDelete(url: string, body: DeleteRequest | DeleteAllRequest | MatchingRequest): Promise<void> {
   await request(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

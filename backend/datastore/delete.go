@@ -127,3 +127,15 @@ func sdkDeleteKey(key *gcdatastore.Key) string {
 
 	return signature.String()
 }
+
+func (c *Client) DeleteMatchingEntities(ctx context.Context, opts ListOptions) error {
+	if len(opts.Filters) == 0 || opts.Kind == "" {
+		return errors.New("Matching deletion requires a kind and filters.")
+	}
+
+	query := entityQuery(opts).KeysOnly().Limit(deleteBatchSize)
+
+	return deleteAll(ctx, opts.Namespace, opts.Kind, func(ctx context.Context) ([]*gcdatastore.Key, error) {
+		return c.GetAll(ctx, query, nil)
+	}, c.DeleteMulti)
+}

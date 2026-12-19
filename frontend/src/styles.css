@@ -112,16 +112,15 @@ tr[data-selected="true"] td { background: #eef5ff; }
 .pagination { justify-content: flex-end; margin-top: 1rem; }
 .pagination span { min-width: 9ch; text-align: center; font-variant-numeric: tabular-nums; }
 .page-buttons { display: flex; gap: 4px; }
-.pagination button {
+.pagination button, .filter-row button {
   display: grid;
   place-items: center;
-  aspect-ratio: 1;
   padding: 0;
-  height: calc(1lh + .8rem + 2px);
   border-color: transparent;
   background: transparent;
 }
-.pagination button:enabled:hover { border-color: var(--border); }
+.pagination button:enabled:hover, .filter-row button:enabled:hover { border-color: var(--border); }
+.pagination button { aspect-ratio: 1; height: calc(1lh + .8rem + 2px); }
 .pagination button:disabled { opacity: .5; }
 
 @media (max-width: 680px) {
@@ -269,3 +268,45 @@ button.danger:not(:disabled) {
 }
 .entity-details .json-value { font-family: ui-monospace, monospace; line-height: 1.45; }
 .entity-details summary { cursor: pointer; color: var(--muted); font-size: .85rem; margin-top: .35rem; }
+
+.toolbar > div:first-child { flex: 1 1 0; min-width: 0; }
+.toolbar h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toolbar .controls { margin-left: auto; }
+.toolbar .danger:last-child { min-width: 148px; }
+.filter-toggle {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-width: 110px;
+  margin-right: calc(16px - .75rem);
+}
+.entities:has(.filters) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.filters {
+  width: min(100%, 840px);
+  margin-bottom: 1rem;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.filters .controls > :first-child { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; }
+.filter-rows:not(:empty) {
+  display: grid;
+  gap: 8px;
+  max-height: 23dvh;
+  overflow: auto;
+  /* Leave room for focus outlines inside the scroll area. */
+  padding: 4px;
+  margin: -4px -4px 4px;
+}
+.filter-row {
+  display: grid;
+  grid-template-columns: min(34%, 260px) 76px minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  grid-template-rows: 38px;
+}
+.filter-row > * { min-width: 0; }
+.filter-row input { font: inherit; color: inherit; border: 1px solid var(--border); border-radius: 6px; padding: .4rem .7rem; }
+.filter-row small { grid-column: 3; }
+.filter-row button { width: 36px; color: var(--muted); }
+.delete-target dd { overflow-wrap: anywhere; }

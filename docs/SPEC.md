@@ -104,6 +104,9 @@ Compose は次の設定を `.env` から取得し、未指定の場合は既定�
 - 行のクリックで Entity 詳細を表示する。
 - チェックボックスで複数の Entity を選択できること。
 
+Filter は Refresh entities の左に配置し、開閉可能な条件行で取得済みページの indexed な String・Integer・Double・Boolean・Timestamp を選ぶ。比較演算子 =、!=、<、<=、>、>= を AND 結合し Datastore で検索する。Integer は十進文字列で扱う。
+Run query と Clear は先頭ページに戻り選択を解除する。編集中と適用済みの条件は分離し、閉じても保持する。エラー時も修正可能とする。ソート・ページ操作・再取得・編集・削除では適用条件を維持し、Namespace・Kind 切り替えで初期化する。
+
 ### 5.3 ページネーション
 
 - Cursor ベースとし、`Previous` / `Next` で移動する。
@@ -143,13 +146,16 @@ Compose は次の設定を `.env` から取得し、未指定の場合は既定�
 
 ### 5.5 Entity 削除
 
-削除機能は以下の3種類とする。
+削除機能は以下の4種類とする。
 
 | 機能 | 対象 |
 | --- | --- |
 | 単一削除（Delete） | 詳細画面の対象 Entity |
 | 選択削除（Delete Selected） | 一覧でチェックした Entity |
 | 全件削除（Delete All） | 現在の Namespace・Kind に属する全 Entity |
+| 一致削除（Delete Matching） | 適用条件と一覧のソートで取得される全ページの Entity |
+
+検索中は Delete All を Delete Matching に置き換え、確認時に Namespace・Kind・適用条件・全ページ対象であることを表示する。検索失敗時は実行不可とし、空・不正な条件は API でも拒否する。
 
 全件削除は、表示中のページやソート条件による絞り込みに依存せず、対象 Namespace・Kind の全 Entity を削除する。独立した Kind 削除機能は設けない。
 
@@ -181,7 +187,7 @@ Compose は次の設定を `.env` から取得し、未指定の場合は既定�
 - Key、Property 名、型、インデックス設定の変更
 - Property の追加・削除
 - Array・Embedded Entity の構造変更、その他の複雑な型の編集
-- GQL 検索、条件検索
+- GQL 検索、OR、IN、NOT IN、ネスト検索、検索条件の保存
 - 管理コンソールからのインポート・エクスポート
 - 削除履歴・Undo
 - 自動更新、多言語対応
