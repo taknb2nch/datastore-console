@@ -97,7 +97,12 @@ export function EntityFilters({ open, busy, entities, onApply }: {
         })}
       </div>
       <div className="controls">
-        <button type="button" onClick={() => setRows([...rows, blank])}>Add filter</button>
+        <button type="button" onClick={() => setRows([...rows, blank])}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M4 12h16M12 4v16" />
+          </svg>
+          Add filter
+        </button>
         <button type="button" onClick={() => {
           setRows([blank]);
           onApply([]);
