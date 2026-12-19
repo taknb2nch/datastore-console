@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -60,6 +61,9 @@ func TestEmulatorFilters(t *testing.T) {
 	ns := fmt.Sprintf("phase19-%d", time.Now().UnixNano())
 	keys := make([]*datastore.Key, 506)
 	defer func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+
 		if err := client.DeleteEntities(ctx, keys); err != nil {
 			t.Error(err)
 		}
@@ -107,10 +111,31 @@ func TestEmulatorFilters(t *testing.T) {
 	}
 
 	filters := "[" + fmt.Sprintf(condition, "<", "503") + `,{"name":"active","type":"Boolean","operator":"=","value":"true"}]`
-	first := list(filters, "")
+	for _, order := range []string{"", "&direction=desc", "&sort=score"} {
+		first := list(filters, order)
 
-	if first.NextCursor == nil || list(filters, "&cursor="+url.QueryEscape(*first.NextCursor)).Entities[0].Key == first.Entities[0].Key {
-		t.Fatal("pagination")
+		if first.NextCursor == nil {
+			t.Fatal("expected another page")
+		}
+
+		second := list(filters, order+"&cursor="+url.QueryEscape(*first.NextCursor))
+		both := append(first.Entities, second.Entities...)
+
+		if len(both) != 50 {
+			t.Fatal("expected two full pages")
+		}
+
+		for i, entity := range both {
+			index := i + 1
+
+			if order == "&direction=desc" {
+				index = 502 - i
+			}
+
+			if entity.Key != keys[index].Encode() {
+				t.Fatalf("unexpected key at %s position %d", order, i)
+			}
+		}
 	}
 
 	res := entityRequest(handler, "POST", matchingURL, "application/json", fmt.Sprintf(matchBody, ns, "__key__", filters))
@@ -124,6 +149,43 @@ func TestEmulatorFilters(t *testing.T) {
 			t.Fatal(i, err)
 		}
 	}
+
+	// Compare the actual Datastore result set with the keys removed for mixed types.
+	mixed := []any{int64(2), float64(3), "two", nil, []any{int64(1), int64(4)}}
+	filters = "[" + strings.Replace(fmt.Sprintf(condition, "!=", "2"), "score", "mixed", 1) + "]"
+
+	for i, v := range mixed {
+		row := datastore.PropertyList{{Name: "mixed", Value: v}}
+
+		if _, err := client.Put(ctx, keys[i], &row); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	matched := map[string]bool{}
+
+	for _, entity := range list(filters, "").Entities {
+		matched[entity.Key] = true
+	}
+
+	if len(matched) == 0 || matched[keys[0].Encode()] {
+		t.Fatal("unexpected mixed query result")
+	}
+
+	res = entityRequest(handler, "POST", matchingURL, "application/json", fmt.Sprintf(matchBody, ns, "__key__", filters))
+
+	if res.Code != 204 {
+		t.Fatal(res.Body)
+	}
+
+	for i := range mixed {
+		err := client.Get(ctx, keys[i], new(datastore.PropertyList))
+
+		if matched[keys[i].Encode()] != errors.Is(err, datastore.ErrNoSuchEntity) || (err != nil && !errors.Is(err, datastore.ErrNoSuchEntity)) {
+			t.Fatalf("mixed row %d differs from listing: %v", i, err)
+		}
+	}
+
 }
 
 func TestFilterCursorScope(t *testing.T) {

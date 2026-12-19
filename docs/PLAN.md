@@ -86,7 +86,7 @@ Phase 8 では Compose の公開先と Vite のプロキシ設定を区別し、
 | POST | `/api/entities/delete-all` | 全件削除 |
 | POST | `/api/entities/delete-matching` | 一致削除 |
 
-- `namespace`、`kind`、`key`（単一操作）、`limit`、`cursor`、`sort`、`direction` を対象 API に応じて受け取る。ページサイズは 25・50・100 のみ許可する。
+- `namespace`、`kind`、`key`（単一操作）、`limit`、`cursor`、`sort`、`direction`、`filters` を対象 API に応じて受け取る。ページサイズは 25・50・100 のみ許可する。
 - 一覧応答は `{entities, nextCursor, hasNext}`。Entity は `{key, keyPath, properties}`、Property は `{name, type, value, indexed, editable}` とする。`keyPath` は祖先を含む Kind・ID または名前の配列とする。
 - PATCH は `{changes: [{name, value}]}` を受け取り、Key はクエリで指定する。選択削除は `{keys: [...]}` を受け取る。全件削除は `{namespace, kind}` を受け取り、両項目を必須とする。空文字列の Namespace はデフォルト Namespace とし、省略または null は 400 とする。削除成功時は 204（本文なし）を返す。
 - エラーは `{error: {code, message}}` とし、入力不正・対象なし・エミュレータ障害などを区別する。HTTP ステータスも適切に設定する。
