@@ -186,6 +186,7 @@ func (e Direction) Valid() bool {
 // Defines values for Limit.
 const (
 	LimitN100 Limit = 100
+	LimitN200 Limit = 200
 	LimitN25  Limit = 25
 	LimitN50  Limit = 50
 )
@@ -194,6 +195,8 @@ const (
 func (e Limit) Valid() bool {
 	switch e {
 	case LimitN100:
+		return true
+	case LimitN200:
 		return true
 	case LimitN25:
 		return true
@@ -207,6 +210,7 @@ func (e Limit) Valid() bool {
 // Defines values for ListEntitiesParamsLimit.
 const (
 	ListEntitiesParamsLimitN100 ListEntitiesParamsLimit = 100
+	ListEntitiesParamsLimitN200 ListEntitiesParamsLimit = 200
 	ListEntitiesParamsLimitN25  ListEntitiesParamsLimit = 25
 	ListEntitiesParamsLimitN50  ListEntitiesParamsLimit = 50
 )
@@ -215,6 +219,8 @@ const (
 func (e ListEntitiesParamsLimit) Valid() bool {
 	switch e {
 	case ListEntitiesParamsLimitN100:
+		return true
+	case ListEntitiesParamsLimitN200:
 		return true
 	case ListEntitiesParamsLimitN25:
 		return true

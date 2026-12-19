@@ -18,3 +18,16 @@ test('keep previous rows only as a loading preview until success or error', () =
   assert.equal(readResult({ ...completed, result: error }, '/entities', 1), error);
   assert.deepEqual(readResult({ ...completed, result: error }, '/entities', 2), { state: 'loading', previous: undefined });
 });
+
+test('repeating the same query ignores earlier successes and failures until the current request settles', () => {
+  const url = '/entities?kind=Orders&limit=200';
+  const previous = { state: 'success' as const, data: ['old'] };
+  const latest = { state: 'success' as const, data: ['new'] };
+  const failure = { state: 'error' as const, message: 'Late failure' };
+
+  for (const result of [previous, failure]) {
+    assert.equal(readResult({ url, revision: 2, result }, url, 3).state, 'loading');
+  }
+
+  assert.equal(readResult({ url, revision: 3, result: latest }, url, 3), latest);
+});

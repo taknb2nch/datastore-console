@@ -149,14 +149,16 @@ func entityListOptions(raw string) (store.ListOptions, error) {
 		opts.Limit = 50
 	case "100":
 		opts.Limit = 100
+	case "200":
+		opts.Limit = 200
 	case "":
 		if params.Has("limit") {
-			return opts, errors.New("Limit must be 25, 50, or 100.")
+			return opts, errors.New("Limit must be 25, 50, 100, or 200.")
 		}
 
 		opts.Limit = 50
 	default:
-		return opts, errors.New("Limit must be 25, 50, or 100.")
+		return opts, errors.New("Limit must be 25, 50, 100, or 200.")
 	}
 
 	opts.Sort = "__key__"

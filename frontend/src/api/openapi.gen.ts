@@ -254,7 +254,7 @@ export interface components {
         Kind: string;
         /** @description 不透明な可逆 Key。Namespace と Kind の一致を検証する。 */
         Key: string;
-        Limit: 25 | 50 | 100;
+        Limit: 25 | 50 | 100 | 200;
         /** @description 前ページの nextCursor。条件変更時は破棄する。 */
         Cursor: string;
         /** @description __key__ または Property 名。 */

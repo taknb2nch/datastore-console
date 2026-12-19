@@ -32,7 +32,7 @@ func TestListEntitiesValidation(t *testing.T) {
 	}})
 
 	for _, query := range []string{
-		"", "kind=", "kind=A&kind=B", "kind=A&limit=10", "kind=A&limit=",
+		"", "kind=", "kind=A&kind=B", "kind=A&limit=10", "kind=A&limit=201", "kind=A&limit=500", "kind=A&limit=",
 		"kind=A&direction=DESC", "kind=A&direction=", "kind=A&sort=",
 		"kind=A&cursor=", "kind=A&cursor=%21", "kind=%zz", "kind=" + strings.Repeat("a", 16*1024),
 	} {
