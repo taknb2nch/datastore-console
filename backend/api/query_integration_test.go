@@ -48,7 +48,7 @@ func TestEmulatorLists(t *testing.T) {
 	parent := datastore.NameKey("Parent", "ancestor", nil)
 	parent.Namespace = namespace
 
-	keys := make([]*datastore.Key, 101)
+	keys := make([]*datastore.Key, 201)
 	rows := make([]datastore.PropertyList, len(keys))
 
 	for i := range keys {
@@ -58,7 +58,7 @@ func TestEmulatorLists(t *testing.T) {
 			{Name: "unindexed", Value: "text", NoIndex: true},
 		}
 
-		if i < 100 {
+		if i < 200 {
 			rows[i] = append(rows[i], datastore.Property{Name: "-rank", Value: int64(i)})
 		}
 	}
@@ -131,7 +131,7 @@ func TestEmulatorLists(t *testing.T) {
 
 	params.Set("kind", kind)
 
-	for _, limit := range []string{"25", "50", "100"} {
+	for _, limit := range []string{"25", "50", "100", "200"} {
 		t.Run("page size "+limit, func(t *testing.T) {
 			params := url.Values{"kind": {kind}, "namespace": {namespace}, "limit": {limit}}
 			var first EntityPage
@@ -186,7 +186,7 @@ func TestEmulatorLists(t *testing.T) {
 				t.Fatal("previous page differs from the original page")
 			}
 
-			// With one entity missing the sort property there are exactly 100
+			// With one entity missing the sort property there are exactly 200
 			// results, including a full last page for every supported size.
 			params.Set("sort", "-rank")
 			params.Set("direction", "desc")
@@ -201,7 +201,7 @@ func TestEmulatorLists(t *testing.T) {
 				}
 
 				for _, entity := range page.Entities {
-					if count >= 100 || entity.Key != keys[99-count].Encode() {
+					if count >= 200 || entity.Key != keys[199-count].Encode() {
 						t.Fatalf("unexpected key at descending offset %d", count)
 					}
 
@@ -209,14 +209,14 @@ func TestEmulatorLists(t *testing.T) {
 				}
 
 				if !page.HasNext {
-					if count != 100 || page.NextCursor != nil {
+					if count != 200 || page.NextCursor != nil {
 						t.Fatalf("last page: count=%d cursor=%v", count, page.NextCursor)
 					}
 
 					break
 				}
 
-				if count >= 100 || page.NextCursor == nil {
+				if count >= 200 || page.NextCursor == nil {
 					t.Fatal("unexpected next page")
 				}
 
@@ -226,13 +226,13 @@ func TestEmulatorLists(t *testing.T) {
 		})
 	}
 
-	params.Set("limit", "100")
+	params.Set("limit", "200")
 	params.Set("sort", "-rank")
 	var ascending EntityPage
 	readQueryJSON(t, handler, "/api/entities", params, &ascending)
 
-	if len(ascending.Entities) != 100 || ascending.HasNext || ascending.NextCursor != nil ||
-		ascending.Entities[0].Key != keys[0].Encode() || ascending.Entities[99].Key != keys[99].Encode() {
+	if len(ascending.Entities) != 200 || ascending.HasNext || ascending.NextCursor != nil ||
+		ascending.Entities[0].Key != keys[0].Encode() || ascending.Entities[199].Key != keys[199].Encode() {
 		t.Fatal("unexpected ascending page")
 	}
 

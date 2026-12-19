@@ -1,14 +1,14 @@
 import { Loading } from './Loading';
-import { useLayoutEffect, useReducer, useState } from 'react';
-import { deleteMatchingEntities, deleteAllEntities, deleteEntity, deleteSelectedEntities, readURL } from '../api/client';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { type ReadResponse, deleteMatchingEntities, deleteAllEntities, deleteEntity, deleteSelectedEntities, readURL } from '../api/client';
 import { useRead } from '../api/useRead';
 import { DeleteConfirmation, type Deletion } from './DeleteConfirmation';
 import { EntityFilters, type Filter } from './EntityFilters';
 import { EntityDetails } from './EntityDetails';
 import { keyLabel, valueLabel } from './entityLabels';
-import { initialListState, updateList, type PageSize } from './entityListState';
+import { initialListState, updateList, type ListAction, type PageSize } from './entityListState';
 
-export function EntityList({ namespace, kind, limit, onLimitChange, revision, ready, checking, onLoadingChange, onDeleted }: {
+export function EntityList({ namespace, kind, limit: initialLimit, onLimitChange, revision, ready, checking, onLoadingChange, onDeleted }: {
   namespace: string;
   kind: string;
   limit: PageSize;
@@ -19,24 +19,52 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
   onLoadingChange: (loading: boolean) => void;
   onDeleted: (error?: string) => void;
 }) {
-  const [{ sort, cursors, selected, request }, dispatch] = useReducer(updateList, undefined, initialListState);
+  const table = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState(() => ({
+    list: initialListState(), filters: [] as Filter[], limit: initialLimit,
+  }));
+
+  // Keep rows and their cursor history together until a replacement succeeds.
+  const [lastPage, setLastPage] = useState<{ query: typeof query; data: ReadResponse<'/entities'> }>();
   const [lastRevision, setLastRevision] = useState(revision);
   const [detailKey, setDetailKey] = useState<string>();
   const [deletion, setDeletion] = useState<Deletion>();
   const [open, setOpen] = useState(false);
-  const [filters, setFilters] = useState<Filter[]>([]);
+  const page = useRead<'/entities'>(ready ? readURL('/entities', {
+    filters: query.filters.length ? JSON.stringify(query.filters) : undefined,
+    namespace, kind, limit: query.limit, cursor: query.list.cursors.at(-1),
+    sort: query.list.sort.name, direction: query.list.sort.direction,
+  }) : null, query.list.request);
+
+  const success = page.state === 'success' ? page.data : undefined;
+  const data = success ?? lastPage?.data;
+  const current = success || !lastPage ? query : lastPage.query;
+  const { filters, limit, list: { sort, cursors } } = current;
+  const { selected } = query.list;
   const matching = filters.length > 0;
-  const canDelete = !(kind.startsWith('__') && kind.endsWith('__'));
+  const canDelete = page.state === 'success' && !(kind.startsWith('__') && kind.endsWith('__'));
+
+  function dispatch(action: ListAction, changes: Partial<Pick<typeof query, 'filters' | 'limit'>> = {}) {
+    const list = updateList({ ...current.list, request: query.list.request }, action);
+    setQuery({ ...current, ...changes, list });
+  }
 
   if (lastRevision !== revision) {
     setLastRevision(revision);
     dispatch({ type: 'reset' });
   }
 
-  const page = useRead<'/entities'>(ready ? readURL('/entities', {
-    filters: matching ? JSON.stringify(filters) : undefined,
-    namespace, kind, limit, cursor: cursors.at(-1), sort: sort.name, direction: sort.direction,
-  }) : null, request);
+  if (success && success !== lastPage?.data) {
+    setLastPage({ query, data: success });
+  }
+
+  useLayoutEffect(() => {
+    if (success && table.current) {
+      table.current.scrollTop = 0;
+      onLimitChange(limit);
+    }
+  }, [success, limit, onLimitChange]);
+
   const loading = ready && page.state === 'loading';
   const busy = checking || loading;
 
@@ -46,11 +74,10 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
     return () => onLoadingChange(false);
   }, [loading, onLoadingChange]);
 
-  const data = page.state === 'loading' ? page.previous : page.state === 'success' ? page.data : undefined;
   const entities = data?.entities ?? [];
   const offset = (cursors.length - 1) * limit;
   const range = entities.length ? `${offset + 1}–${offset + entities.length}` : '0–0';
-  const nextCursor = page.state === 'success' && page.data.hasNext ? page.data.nextCursor : null;
+  const nextCursor = data?.hasNext ? data.nextCursor : null;
   const columns = data
     ? [...new Set(entities.flatMap(entity => entity.properties.map(property => property.name)))].sort()
     : sort.name === '__key__' ? [] : [sort.name];
@@ -113,7 +140,7 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
           <button type="button" disabled={busy} onClick={() => dispatch({ type: 'reset' })}>Refresh entities</button>
           <button type="button" className="danger" disabled={busy || !canDelete || selected.size === 0}
             onClick={() => setDeletion({ type: 'selected', keys: [...selected] })}>Delete Selected</button>
-          <button type="button" className="danger" disabled={busy || !canDelete || (matching && (page.state !== 'success' || !entities.length))}
+          <button type="button" className="danger" disabled={busy || !canDelete || (matching && !entities.length)}
             onClick={() => setDeletion(matching ? { type: 'matching', filters, sort } : { type: 'all' })}>
             {matching ? 'Delete Matching' : 'Delete All'}
           </button>
@@ -121,18 +148,17 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
       </div>
 
       <EntityFilters open={open} busy={busy} entities={data?.entities} onApply={next => {
-        setFilters(next);
-        dispatch({ type: 'reset' });
+        dispatch({ type: 'reset' }, { filters: next });
       }} />
 
       <div className="table-area">
-        <div className="table-wrap" inert={busy}>
+        <div className="table-wrap" ref={table} inert={busy}>
           <table>
             <thead>
               <tr>
                 <th scope="col" className="selection">
                   <input type="checkbox" aria-label="Select all entities on this page"
-                    disabled={entities.length === 0} checked={allSelected}
+                    disabled={page.state !== 'success' || entities.length === 0} checked={allSelected}
                     ref={element => {
                       if (element) {
                         element.indeterminate = selected.size > 0 && !allSelected;
@@ -146,7 +172,7 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
                 {columns.map(name => header(name, name))}
               </tr>
             </thead>
-            <tbody>
+            <tbody inert={page.state === 'error'}>
               {entities.map(entity => {
                 const key = keyLabel(entity.keyPath);
                 const properties = new Map(entity.properties.map(property => [property.name, property.value]));
@@ -164,11 +190,11 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
               })}
             </tbody>
           </table>
-          {page.state === 'error' && <p className="notice error" role="alert">{page.message}</p>}
           {page.state === 'success' && entities.length === 0 && (
             <p className="notice">{sort.name === '__key__' ? 'No entities found.' : 'No entities found for this sort.'}</p>
           )}
         </div>
+        {page.state === 'error' && <p className="connection-error error" role="alert">{page.message}</p>}
         {busy && <Loading />}
       </div>
 
@@ -176,15 +202,15 @@ export function EntityList({ namespace, kind, limit, onLimitChange, revision, re
         <div className="controls">
           <label htmlFor="page-size">Rows per page:</label>
           <select id="page-size" disabled={busy} value={limit} onChange={event => {
-            onLimitChange(Number(event.target.value) as PageSize);
-            dispatch({ type: 'reset' });
+            dispatch({ type: 'reset' }, { limit: Number(event.target.value) as PageSize });
           }}>
             <option value={25}>25</option>
             <option value={50}>50</option>
             <option value={100}>100</option>
+            <option value={200}>200</option>
           </select>
         </div>
-        <span aria-live="polite">{page.state === 'success' && range}</span>
+        <span aria-live="polite">{data && range}</span>
         <div className="page-buttons">
           <button type="button" aria-label="Previous page" title="Previous page" disabled={busy || cursors.length === 1}
             onClick={() => dispatch({ type: 'previous' })}>

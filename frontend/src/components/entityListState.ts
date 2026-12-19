@@ -1,4 +1,4 @@
-export type PageSize = 25 | 50 | 100;
+export type PageSize = 25 | 50 | 100 | 200;
 type Direction = 'asc' | 'desc';
 
 export function initialListState() {
@@ -11,7 +11,7 @@ export function initialListState() {
 }
 
 type ListState = ReturnType<typeof initialListState>;
-type ListAction =
+export type ListAction =
   | { type: 'reset' }
   | { type: 'sort'; name: string }
   | { type: 'next'; cursor: string }
