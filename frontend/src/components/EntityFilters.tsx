@@ -86,9 +86,9 @@ export function EntityFilters({ open, busy, entities, onApply }: {
                   inputMode={row.type === 'Integer' ? 'numeric' : row.type === 'Double' ? 'decimal' : 'text'}
                   onChange={event => change({ value: event.target.value })} />
               )}
-              <button type="button" aria-label="Remove filter" onClick={() => setRows(rows.filter((_, index) => index !== i))}>
+              <button type="button" title="Remove filter" aria-label="Remove filter" onClick={() => setRows(rows.filter((_, index) => index !== i))}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
-                  <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+                  <path d="M5 5l14 14M19 5L5 19" />
                 </svg>
               </button>
               {errors[i] && <small className="error">{errors[i]}</small>}
