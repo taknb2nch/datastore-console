@@ -86,7 +86,7 @@ Phase 8 では Compose の公開先と Vite のプロキシ設定を区別し、
 | POST | `/api/entities/delete-all` | 全件削除 |
 | POST | `/api/entities/delete-matching` | 一致削除 |
 
-- `namespace`、`kind`、`key`（単一操作）、`limit`、`cursor`、`sort`、`direction`、`filters` を対象 API に応じて受け取る。ページサイズは 25・50・100 のみ許可する。
+- `namespace`、`kind`、`key`（単一操作）、`limit`、`cursor`、`sort`、`direction`、`filters` を対象 API に応じて受け取る。ページサイズは 25・50・100・200 のみ許可する。
 - 一覧応答は `{entities, nextCursor, hasNext}`。Entity は `{key, keyPath, properties}`、Property は `{name, type, value, indexed, editable}` とする。`keyPath` は祖先を含む Kind・ID または名前の配列とする。
 - PATCH は `{changes: [{name, value}]}` を受け取り、Key はクエリで指定する。選択削除は `{keys: [...]}` を受け取る。全件削除は `{namespace, kind}` を受け取り、両項目を必須とする。空文字列の Namespace はデフォルト Namespace とし、省略または null は 400 とする。削除成功時は 204（本文なし）を返す。
 - エラーは `{error: {code, message}}` とし、入力不正・対象なし・エミュレータ障害などを区別する。HTTP ステータスも適切に設定する。
@@ -117,6 +117,7 @@ Phase 8 では Compose の公開先と Vite のプロキシ設定を区別し、
 - フロントエンドは各ページ開始時の Cursor を履歴として保持し、Previous / Next を実現する。
 - 列はページ内の Property 名の和集合とし、Key の後は名前順とする。存在しない値と Null は区別する。
 - ソート条件などの変更で Cursor 履歴・選択状態を初期化する。手動再取得および編集・削除後も先頭ページに戻る案とする。
+- 最新の一覧取得成功時に縦スクロールをリセットする。失敗時は直前の成功ページと Cursor 履歴を保持し、200件表示を含め Chromium で検証する。
 - 同時に外部更新があった場合の一覧のスナップショット整合性は保証しない。
 
 - GET /api/entities の filters に JSON 配列を指定する。検索条件変更時も Cursor と選択を初期化する。一致削除は同じ条件とソートで Key-only クエリを構築し、全件削除と同じ分割処理を使う。
@@ -219,7 +220,7 @@ Phase 5 レビューから Phase 6 への持ち越しとして、全件削除に
 - Phase 8 の HTTP テストでは、Compose の公開ポートを 8080 と 8092 に設定し、それぞれ `127.0.0.1` と `localhost` で Origin なし・同一オリジンの要求が成功することを確認する。両ホスト間で Host と Origin を取り違えた要求、外部ホスト、待受先にも公開先にも該当しないポートは 400 を期待する。既存の Vite プロキシの拒否テストも維持する。
 - HTTP テスト: `httptest` を利用し、正常応答とエラー、対象外 Key、保存時点の型に適合しない編集の拒否、Host・Origin・Content-Type の検証、全件削除時の Namespace 省略と空文字列の区別を確認する。
 - エミュレータ統合テスト: 専用のテストプロジェクト・Namespace を利用し、デフォルト Namespace、祖先 Key、名前 Key、数値 ID、異なる Property 構成、非インデックス値、配列・埋め込み Entity の保持を確認する。
-- 一覧テスト: 0件、25/50/100件ちょうど、複数ページ、最終ページ、Property ソート、欠損 Property、非インデックス Property を確認する。
+- 一覧テスト: 0件、25/50/100/200件ちょうど、複数ページ、最終ページ、Property ソート、欠損 Property、非インデックス Property を確認する。
 - 削除テスト: 1件、選択削除、500件超の全件削除、別 Namespace・Kind の保持、部分失敗、空 Kind の選択解除を確認する。失敗はテスト用の操作層で注入する。
 - フロントエンド: 型チェック、ビルド、主要な状態遷移のテスト。ブラウザで編集・削除確認・エラー・ページ操作を確認する。
 - 配布テスト: Docker のビルド、エミュレータとの Compose 接続、Go バイナリ直接起動。従来のエミュレータは任意の互換性確認とし、リリース条件にしない。
