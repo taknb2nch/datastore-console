@@ -71,7 +71,7 @@ Phase 8 では Compose の公開先と Vite のプロキシ設定を区別し、
 
 ## 4. REST API
 
-すべて `/api` 配下とし、JSON を使用する。Namespace のデフォルト値は空文字列で表現する。全件削除の Namespace と Kind、複数 Key、変更内容は JSON body で渡す。それ以外の Namespace と Kind は URL のクエリパラメータで渡す。
+すべて `/api` 配下とし、JSON を使用する。Namespace のデフォルト値は空文字列で表現する。全件削除・一致削除の Namespace と Kind、複数 Key、変更内容は JSON body で渡す。それ以外の Namespace と Kind は URL のクエリパラメータで渡す。
 
 | Method | Path | 用途 |
 | --- | --- | --- |
@@ -84,6 +84,7 @@ Phase 8 では Compose の公開先と Vite のプロキシ設定を区別し、
 | DELETE | `/api/entity` | 単一削除 |
 | POST | `/api/entities/delete` | 選択削除 |
 | POST | `/api/entities/delete-all` | 全件削除 |
+| POST | `/api/entities/delete-matching` | 一致削除 |
 
 - `namespace`、`kind`、`key`（単一操作）、`limit`、`cursor`、`sort`、`direction` を対象 API に応じて受け取る。ページサイズは 25・50・100 のみ許可する。
 - 一覧応答は `{entities, nextCursor, hasNext}`。Entity は `{key, keyPath, properties}`、Property は `{name, type, value, indexed, editable}` とする。`keyPath` は祖先を含む Kind・ID または名前の配列とする。
@@ -117,6 +118,8 @@ Phase 8 では Compose の公開先と Vite のプロキシ設定を区別し、
 - 列はページ内の Property 名の和集合とし、Key の後は名前順とする。存在しない値と Null は区別する。
 - ソート条件などの変更で Cursor 履歴・選択状態を初期化する。手動再取得および編集・削除後も先頭ページに戻る案とする。
 - 同時に外部更新があった場合の一覧のスナップショット整合性は保証しない。
+
+- GET /api/entities の filters に JSON 配列を指定する。検索条件変更時も Cursor と選択を初期化する。一致削除は同じ条件とソートで Key-only クエリを構築し、全件削除と同じ分割処理を使う。
 
 ### 5.3 詳細・編集
 
@@ -179,6 +182,7 @@ Integer、Double、Timestamp などは API 上の文字列表現を使い、Java
 | 16 | ヘッダーに GitHub リンクを追加し、Phase 15 の左右キーによるページ移動を削除する | Chromium でアイコンの位置・サイズ・色、ツールチップ、新規タブ、左右キーの標準動作と Previous / Next を確認し、ヘッダーを撮影 |
 | 17 | ヘッダーの GitHub アイコンとバージョンを左ペイン下部に移動し、同じ固定領域の右端に開閉ボタンを置く。展開時の左ペインの上・左右と右ペインの四辺の余白を 16px に統一する | Chromium で上下の余白、開閉前後の高さとボタンの上下位置、配置・配色、Kind 一覧スクロール時の固定、開閉、リンク、Entity 一覧の表示領域とスクロール時のページ操作の固定、既存操作を確認し、開閉両状態の画面全体を撮影 |
 | 18 | 一覧下部に表示件数選択を移し、取得範囲の右に前後の Chevron を隣接させる。既存の Cursor 処理を維持する | Chromium で先頭・途中・末尾・0件、全表示件数、前後移動、Namespace・Kind・ソート変更、ボタン各状態、左ペイン開閉とスクロールを確認し、全体とページ操作部を撮影 |
+| 19 | Entity 一覧の条件検索と Delete Matching | 型・比較・AND・ページ操作・削除範囲と拒否を専用エミュレータと Chromium で検証し、2サイズで撮影 |
 
 各 Phase はテストを追加し、完了条件を満たしてからコミットする。実機未確認の項目は未確認と明記する。
 

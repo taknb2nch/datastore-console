@@ -164,6 +164,11 @@ paths:
       - $ref: '#/components/parameters/Cursor'
       - $ref: '#/components/parameters/Sort'
       - $ref: '#/components/parameters/Direction'
+      - name: filters
+        in: query
+        description: Filters スキーマの JSON 配列を文字列化。省略時は絞り込みなし。
+        schema:
+          type: string
       responses:
         '200':
           description: 成功。
@@ -464,6 +469,55 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
       description: 指定 Namespace・Kind の全 Entity を削除する。ページやソート条件に依存しない。非トランザクションの分割処理であり、途中失敗時は処理を中断し、アプリケーションによる自動リトライやロールバックは行わない。
+  /entities/delete-matching:
+    post:
+      operationId: deleteMatchingEntities
+      summary: 条件一致削除（一覧と同じソートで全ページ対象）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteMatchingRequest'
+      responses:
+        '204':
+          description: 削除成功。レスポンス本文なし。
+        '400':
+          description: 入力不正。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: 対象なし。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: 競合。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: 内部エラー。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: エミュレータ障害。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '504':
+          description: タイムアウト。
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   parameters:
     Namespace:
@@ -682,6 +736,47 @@ components:
           type: array
           minItems: 1
           items: *id001
+    Filter:
+      type: object
+      additionalProperties: false
+      required: [name, operator, type, value]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        operator:
+          type: string
+          enum: ['=', '!=', '<', '<=', '>', '>=']
+        type:
+          type: string
+          enum: [String, Integer, Double, Boolean, Timestamp]
+        value:
+          type: string
+          description: Integer は十進 int64、Double は有限十進数、Boolean は true または false、Timestamp は RFC3339。
+    Filters:
+      type: array
+      minItems: 1
+      description: 全条件を AND 結合する。
+      items:
+        $ref: '#/components/schemas/Filter'
+    DeleteMatchingRequest:
+      type: object
+      additionalProperties: false
+      required: [namespace, kind, filters, sort, direction]
+      properties:
+        namespace:
+          type: string
+        kind:
+          type: string
+          minLength: 1
+        filters:
+          $ref: '#/components/schemas/Filters'
+        sort:
+          type: string
+          minLength: 1
+        direction:
+          type: string
+          enum: [asc, desc]
     DeleteAllRequest:
       type: object
       additionalProperties: false
